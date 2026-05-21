@@ -1,0 +1,9 @@
+.vscode/**
+.git/**
+node_modules/**
+**/*.map
+.gitignore
+CONTRIBUTING.md
+test/**
+**/.DS_Store
+**/*.db

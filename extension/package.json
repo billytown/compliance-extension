@@ -1,0 +1,86 @@
+{
+  "name": "extension-supply-chain-auditor",
+  "displayName": "Extension Supply-Chain Auditor",
+  "description": "Audits installed VS Code extensions and cross-references them against threat intel to detect typosquatting, unverified publishers, and known-malicious packages.",
+  "version": "0.1.0",
+  "publisher": "guillermo-burgos",
+  "license": "MIT",
+  "icon": "icon.png",
+  "engines": {
+    "vscode": "^1.75.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "keywords": [
+    "security",
+    "supply-chain",
+    "audit",
+    "typosquatting",
+    "threat-intel"
+  ],
+  "main": "./extension.js",
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "command": "extAudit.run",
+        "title": "Extension Audit: Run audit",
+        "category": "Extension Audit"
+      },
+      {
+        "command": "extAudit.export",
+        "title": "Extension Audit: Export report (JSON)",
+        "category": "Extension Audit"
+      }
+    ],
+    "configuration": {
+      "title": "Extension Supply-Chain Auditor",
+      "properties": {
+        "extAudit.runOnStartup": {
+          "type": "boolean",
+          "default": true,
+          "description": "Run the audit automatically when VS Code starts (silent unless there are critical/high findings)."
+        },
+        "extAudit.threatIntelUrl": {
+          "type": "string",
+          "default": "",
+          "description": "Optional HTTPS URL to refresh the threat intel list (JSON). If empty, the bundled data/threat-intel.json is used."
+        },
+        "extAudit.recentInstallDays": {
+          "type": "number",
+          "default": 14,
+          "description": "Flag extensions installed/updated within the last N days for review."
+        },
+        "extAudit.openReportOn": {
+          "type": "string",
+          "enum": [
+            "always",
+            "findings",
+            "never"
+          ],
+          "default": "findings",
+          "description": "When to open the report panel automatically: always, only when there are findings, or never."
+        },
+        "extAudit.reportEndpoint": {
+          "type": "string",
+          "default": "",
+          "description": "Compliance collector URL (POST the report after each audit). Empty = do not report. Must be HTTPS in production."
+        },
+        "extAudit.reportToken": {
+          "type": "string",
+          "default": "",
+          "description": "Bearer token for the collector (must match the server's COLLECTOR_TOKEN)."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "lint": "echo \"(no linter configured)\" && exit 0"
+  },
+  "devDependencies": {
+    "@vscode/vsce": "^2.24.0"
+  }
+}

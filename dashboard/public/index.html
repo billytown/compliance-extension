@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Extension Compliance</title>
+<style>
+  :root {
+    --bg: #0f1115; --panel: #171a21; --border: #262b36; --text: #e6e9ef;
+    --muted: #9aa3b2; --crit: #f14c4c; --high: #ff9b3d; --ok: #3fb950; --warn: #e2c08d; --blue:#5b8cff;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; font-size: 14px; }
+  header { padding: 20px 28px; border-bottom: 1px solid var(--border); display:flex; align-items:baseline; gap:14px; flex-wrap:wrap;}
+  header h1 { font-size: 18px; margin: 0; }
+  header .meta { color: var(--muted); font-size: 12px; }
+  main { padding: 22px 28px 60px; max-width: 1100px; margin: 0 auto; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px,1fr)); gap: 12px; margin-bottom: 22px; }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; cursor: pointer; transition: border-color .15s; }
+  .card:hover { border-color: var(--blue); }
+  .card.active { border-color: var(--blue); box-shadow: 0 0 0 1px var(--blue) inset; }
+  .card .num { font-size: 28px; font-weight: 700; line-height: 1; }
+  .card .lbl { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; margin-top: 6px; }
+  .num.crit{color:var(--crit)} .num.ok{color:var(--ok)} .num.warn{color:var(--warn)} .num.high{color:var(--high)}
+  .controls { display:flex; gap:10px; margin-bottom:14px; align-items:center; }
+  input[type=search]{ background:var(--panel); border:1px solid var(--border); color:var(--text); border-radius:8px; padding:8px 12px; min-width:240px; }
+  table { width: 100%; border-collapse: collapse; background: var(--panel); border:1px solid var(--border); border-radius:10px; overflow:hidden; }
+  th, td { text-align: left; padding: 11px 14px; border-bottom: 1px solid var(--border); }
+  th { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+  tr:last-child td { border-bottom: none; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+  .badge { display:inline-block; padding:3px 9px; border-radius:999px; font-size:11px; font-weight:700; white-space:nowrap;}
+  .b-compliant{background:rgba(63,185,80,.16); color:var(--ok)}
+  .b-at-risk{background:rgba(241,76,76,.16); color:var(--crit)}
+  .b-stale{background:rgba(226,192,141,.16); color:var(--warn)}
+  .b-outdated-agent{background:rgba(91,140,255,.16); color:var(--blue)}
+  .muted{color:var(--muted)}
+  .findings{font-size:12px}
+  .pill{display:inline-block;padding:1px 7px;border-radius:6px;font-size:11px;font-weight:700;margin-right:4px}
+  .p-crit{background:rgba(241,76,76,.16);color:var(--crit)}
+  .p-high{background:rgba(255,155,61,.16);color:var(--high)}
+  .empty{padding:48px;text-align:center;color:var(--muted)}
+  footer{color:var(--muted);font-size:11px;margin-top:18px}
+</style>
+</head>
+<body>
+  <header>
+    <h1>VS Code extension compliance</h1>
+    <span class="meta" id="meta">loading…</span>
+  </header>
+  <main>
+    <div class="cards" id="cards"></div>
+    <div class="controls">
+      <input type="search" id="q" placeholder="Filter by host, user, or platform…" />
+      <span class="muted" id="filterNote"></span>
+    </div>
+    <table>
+      <thead>
+        <tr><th>Status</th><th>Host / User</th><th>Platform</th><th>Findings</th><th>Auditor version</th><th>Last report</th></tr>
+      </thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <footer id="policy"></footer>
+  </main>
+
+<script>
+const STATUS_LABEL = { compliant:'Compliant', 'at-risk':'At risk', stale:'Not reporting', 'outdated-agent':'Outdated auditor' };
+let DATA = null;
+let activeFilter = null;
+
+// --- read token (if DASHBOARD_TOKEN is set on Vercel) -----------------------
+// Accepts the token via #token=... in the URL (stored, then the hash is cleared),
+// or prompts once and remembers it for the session.
+function getToken(){ return sessionStorage.getItem('extauditToken') || ''; }
+(function bootToken(){
+  const m = location.hash.match(/token=([^&]+)/);
+  if(m){ sessionStorage.setItem('extauditToken', decodeURIComponent(m[1])); history.replaceState(null,'',location.pathname); }
+})();
+
+function rel(iso){
+  if(!iso) return '—';
+  const d = (Date.now() - Date.parse(iso))/1000;
+  if(isNaN(d)) return '—';
+  if(d < 90) return 'just now';
+  if(d < 5400) return Math.round(d/60) + ' min ago';
+  if(d < 172800) return Math.round(d/3600) + ' h ago';
+  return Math.round(d/86400) + ' d ago';
+}
+
+function card(num, lbl, cls, key){
+  const active = activeFilter === key ? ' active' : '';
+  return '<div class="card'+active+'" data-key="'+(key||'')+'"><div class="num '+(cls||'')+'">'+num+'</div><div class="lbl">'+lbl+'</div></div>';
+}
+
+function render(){
+  if(!DATA) return;
+  const s = DATA.summary;
+  document.getElementById('meta').textContent =
+    'Updated ' + rel(DATA.generatedAt) + ' · ' + s.total + ' device(s)';
+  document.getElementById('cards').innerHTML =
+    card(s.total,'Devices','', null) +
+    card(s.compliant,'Compliant','ok','compliant') +
+    card(s.atRisk,'At risk','crit','at-risk') +
+    card(s.stale,'Not reporting','warn','stale') +
+    card(s.outdatedAgent,'Outdated','high','outdated-agent');
+
+  document.querySelectorAll('.card').forEach(c => c.onclick = () => {
+    const k = c.getAttribute('data-key') || null;
+    activeFilter = (activeFilter === k) ? null : k;
+    render();
+  });
+
+  const q = (document.getElementById('q').value || '').toLowerCase();
+  let rows = DATA.devices;
+  if(activeFilter) rows = rows.filter(d => d.status === activeFilter);
+  if(q) rows = rows.filter(d =>
+    [d.host,d.user,d.platform].some(v => (v||'').toLowerCase().includes(q)));
+
+  document.getElementById('filterNote').textContent =
+    (activeFilter ? 'Filter: '+STATUS_LABEL[activeFilter]+' · ' : '') + rows.length + ' row(s)';
+
+  const tbody = document.getElementById('rows');
+  if(rows.length === 0){ tbody.innerHTML = '<tr><td colspan="6" class="empty">No devices for this filter.</td></tr>'; }
+  else {
+    tbody.innerHTML = rows.map(d => {
+      let f = '';
+      if(d.critical>0) f += '<span class="pill p-crit">'+d.critical+' crit</span>';
+      if(d.high>0) f += '<span class="pill p-high">'+d.high+' high</span>';
+      if(!f) f = '<span class="muted">no findings</span>';
+      return '<tr>'+
+        '<td><span class="badge b-'+d.status+'">'+STATUS_LABEL[d.status]+'</span></td>'+
+        '<td><div>'+esc(d.host)+'</div><div class="muted mono">'+esc(d.user||'')+'</div></td>'+
+        '<td>'+esc(d.platform||'—')+'</td>'+
+        '<td class="findings">'+f+'</td>'+
+        '<td class="mono">'+esc(d.auditorVersion||'—')+'</td>'+
+        '<td title="'+esc(d.lastSeen||'')+'">'+rel(d.lastSeen)+'</td>'+
+      '</tr>';
+    }).join('');
+  }
+  document.getElementById('policy').textContent =
+    'Policy: "not reporting" if more than '+DATA.policy.staleHours+'h without sending · minimum auditor version '+DATA.policy.minAuditorVersion+'.';
+}
+
+function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+async function load(){
+  try {
+    const t = getToken();
+    const r = await fetch('/api/compliance' + (t ? ('?token=' + encodeURIComponent(t)) : ''));
+    if(r.status === 401){
+      const entered = prompt('Dashboard access token:');
+      if(entered){ sessionStorage.setItem('extauditToken', entered); return load(); }
+      document.getElementById('meta').textContent = 'access denied';
+      return;
+    }
+    DATA = await r.json();
+    render();
+  } catch(e){ document.getElementById('meta').textContent = 'failed to load'; }
+}
+document.getElementById('q').addEventListener('input', render);
+load();
+setInterval(load, 60000);
+</script>
+</body>
+</html>

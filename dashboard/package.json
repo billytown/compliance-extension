@@ -1,0 +1,13 @@
+{
+  "name": "extaudit-compliance-dashboard",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Compliance dashboard for VS Code extension audits — serverless collector on Vercel + Turso.",
+  "scripts": {
+    "setup": "node setup.mjs"
+  },
+  "dependencies": {
+    "@libsql/client": "^0.17.0"
+  }
+}

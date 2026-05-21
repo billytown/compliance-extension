@@ -1,0 +1,15 @@
+# Secrets & local config — never commit
+config.ini
+.env
+*.env
+!*.env.example
+
+# Dependencies & build artifacts
+node_modules/
+*.vsix
+*.db
+.vercel/
+
+# Logs & OS cruft
+*.log
+.DS_Store

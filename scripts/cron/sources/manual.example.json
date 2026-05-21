@@ -1,0 +1,43 @@
+{
+  "_note": "Copy this file to manual.json and replace the values with real IOCs. 'package_id' must be the exact 'publisher.name' from the Marketplace. If you don't know the version, leave 'version' as null (flags all versions). These are examples based on public campaigns; verify the exact publisher.name in the source report before using them in production.",
+  "packages": [
+    {
+      "package_id": "REPLACE.teampcp-extension",
+      "version": null,
+      "publisher": "REPLACE",
+      "campaign": "TeamPCP — internal repo exfiltration via extension (GitHub, May 2026)",
+      "severity": "critical",
+      "ioc_type": "malicious",
+      "source": "research",
+      "reference_url": "https://phoenix.security/vs-code-extension-malware-github-breach-teampcp-2026/"
+    },
+    {
+      "package_id": "REPLACE.nx-console-lookalike",
+      "version": null,
+      "publisher": "REPLACE",
+      "campaign": "Trojanized Nx Console impersonation (real: nrwl.angular-console)",
+      "severity": "critical",
+      "ioc_type": "trojanized",
+      "source": "research",
+      "reference_url": "https://www.koi.ai/blog/4-6-introducing-extensiontotal-how-to-assess-risk-in-vs-code-extensions"
+    },
+    {
+      "package_id": "REPLACE.cryptojacker",
+      "version": null,
+      "publisher": "REPLACE",
+      "campaign": "'Mark H.' cryptojacking campaign (XMRig via PowerShell)",
+      "severity": "critical",
+      "ioc_type": "malicious",
+      "source": "ExtensionTotal",
+      "reference_url": "https://www.csoonline.com/article/3956464/warning-to-developers-stay-away-from-these-10-vscode-extensions.html"
+    }
+  ],
+  "publishers": [
+    {
+      "publisher": "REPLACE-malicious-publisher",
+      "campaign": "Publisher removed from the Marketplace",
+      "source": "research",
+      "reference_url": ""
+    }
+  ]
+}

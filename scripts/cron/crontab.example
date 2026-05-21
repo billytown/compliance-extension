@@ -1,0 +1,5 @@
+# Refresh the VS Code extension threat-intel feed every 6 hours.
+# Install with:  crontab -e   (adjust the absolute path to where you cloned the repo)
+#
+# minute hour day month weekday  command
+0 */6 * * * cd /opt/compliance-extension/scripts/cron && ./run-refresh.sh >> /var/log/extaudit-feed.log 2>&1

@@ -1,0 +1,32 @@
+{
+  "version": "seed-2026-05-20",
+  "_note": "ILLUSTRATIVE SEED DATA. Replace it with the real export from your sc_campaign_packages table (Turso). For each package: 'id' = 'publisher.name' (lowercase), 'versions' = optional list of exact affected versions (empty = flag any version), 'campaign'/'source'/'ref' = campaign metadata. You can also point extAudit.threatIntelUrl at an HTTPS endpoint serving this same JSON to keep it fresh without repackaging.",
+  "maliciousPackages": [
+    {
+      "id": "ms-vscodee.cpptools",
+      "campaign": "EXAMPLE — typosquat of ms-vscode.cpptools",
+      "source": "seed",
+      "ref": "replace-with-real-IOC",
+      "versions": []
+    },
+    {
+      "id": "nrwl-console.nx-console",
+      "campaign": "EXAMPLE — trojanized Nx Console impersonation (real: nrwl.angular-console)",
+      "source": "seed",
+      "ref": "replace-with-real-IOC",
+      "versions": []
+    },
+    {
+      "id": "teampcp.devtools-helper",
+      "campaign": "EXAMPLE — TeamPCP campaign (repo exfiltration via extension)",
+      "source": "seed",
+      "ref": "replace-with-real-IOC",
+      "versions": []
+    }
+  ],
+  "maliciousPublishers": [
+    "ms-vscodee",
+    "nrwl-console",
+    "teampcp"
+  ]
+}
