@@ -44,7 +44,7 @@ cd extension && npm install && npx vsce package && cd ..
 - `init-db.mjs` prints table counts without error.
 - `deploy-dashboard.sh` prints a `https://*.vercel.app` URL.
 - `POST $DEPLOY_URL/api/report` with `Authorization: Bearer <COLLECTOR_TOKEN>` returns `{"ok":true}`.
-- `GET $DEPLOY_URL/api/compliance?token=<DASHBOARD_TOKEN>` returns JSON.
+- `GET $DEPLOY_URL/api/compliance` with `Authorization: Bearer <DASHBOARD_TOKEN>` returns JSON.
 - The GitHub repo `compliance-extension` exists and `config.ini` was NOT committed.
 
 ## Return to the human (securely)

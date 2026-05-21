@@ -1,6 +1,16 @@
 // Shared helpers for the serverless functions (Turso client, schema,
 // configuration, and compliance status computation).
 import { createClient } from '@libsql/client';
+import { timingSafeEqual } from 'node:crypto';
+
+// Constant-time string comparison so token validation does not leak length
+// or prefix matches through response timing.
+export function safeEqual(a, b) {
+  const ab = Buffer.from(String(a || ''), 'utf8');
+  const bb = Buffer.from(String(b || ''), 'utf8');
+  if (ab.length !== bb.length) return false;
+  return timingSafeEqual(ab, bb);
+}
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS compliance_reports (

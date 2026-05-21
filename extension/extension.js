@@ -5,7 +5,6 @@ const fs = require('fs');
 const path = require('path');
 const os = require('os');
 const https = require('https');
-const http = require('http');
 
 const pkg = require('./package.json');
 const { auditExtensions } = require('./src/audit');
@@ -215,27 +214,30 @@ function buildPayload(data) {
 // Sends the report to the collector if an endpoint is configured (heartbeat).
 function maybeReport(cfg, data) {
   const endpoint = (cfg.get('reportEndpoint') || '').trim();
-  if (!endpoint || !/^https?:\/\//i.test(endpoint)) return;
-  const token = (cfg.get('reportToken') || '').trim();
+  if (!endpoint) return;
   let url;
   try {
     url = new URL(endpoint);
   } catch (_) {
     return;
   }
+  // HTTPS-only: report payload contains hostname, username, OS and the bearer
+  // token. Refuse to send it over plaintext, even if the user misconfigures.
+  if (url.protocol !== 'https:') return;
+
+  const token = (cfg.get('reportToken') || '').trim();
   const body = JSON.stringify(buildPayload(data));
-  const lib = url.protocol === 'http:' ? http : https;
   const headers = {
     'content-type': 'application/json',
     'content-length': Buffer.byteLength(body)
   };
   if (token) headers['authorization'] = `Bearer ${token}`;
 
-  const req = lib.request(
+  const req = https.request(
     {
       method: 'POST',
       hostname: url.hostname,
-      port: url.port || (url.protocol === 'http:' ? 80 : 443),
+      port: url.port || 443,
       path: url.pathname + url.search,
       headers
     },

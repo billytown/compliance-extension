@@ -1,5 +1,5 @@
 // POST /api/report — receives the extension report and upserts it by host.
-import { getDb, ensureSchema, config } from './_db.js';
+import { getDb, ensureSchema, config, safeEqual } from './_db.js';
 
 function readBody(req) {
   return new Promise((resolve, reject) => {
@@ -20,12 +20,9 @@ function readBody(req) {
 }
 
 export default async function handler(req, res) {
-  res.setHeader('access-control-allow-origin', '*');
-  res.setHeader('access-control-allow-headers', 'authorization, content-type');
-  if (req.method === 'OPTIONS') {
-    res.status(204).end();
-    return;
-  }
+  // No CORS header: this endpoint is called by the VS Code extension over
+  // plain HTTPS, not from a browser. Omitting the wildcard prevents a leaked
+  // collector token from being abused cross-origin from a malicious page.
   if (req.method !== 'POST') {
     res.status(405).json({ error: 'method not allowed' });
     return;
@@ -34,7 +31,8 @@ export default async function handler(req, res) {
   const { collectorToken } = config();
   if (collectorToken) {
     const h = req.headers['authorization'] || '';
-    if (h !== `Bearer ${collectorToken}`) {
+    const provided = h.startsWith('Bearer ') ? h.slice(7) : '';
+    if (!safeEqual(provided, collectorToken)) {
       res.status(401).json({ error: 'unauthorized' });
       return;
     }
@@ -91,6 +89,7 @@ export default async function handler(req, res) {
     });
     res.status(200).json({ ok: true });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error('report handler error:', err);
+    res.status(500).json({ error: 'internal error' });
   }
 }

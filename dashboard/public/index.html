@@ -147,7 +147,10 @@ function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&am
 async function load(){
   try {
     const t = getToken();
-    const r = await fetch('/api/compliance' + (t ? ('?token=' + encodeURIComponent(t)) : ''));
+    // Send the token in the Authorization header so it never lands in access
+    // logs, browser history or Referer headers (unlike a ?token= query param).
+    const headers = t ? { authorization: 'Bearer ' + t } : {};
+    const r = await fetch('/api/compliance', { headers });
     if(r.status === 401){
       const entered = prompt('Dashboard access token:');
       if(entered){ sessionStorage.setItem('extauditToken', entered); return load(); }

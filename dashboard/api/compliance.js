@@ -1,8 +1,10 @@
 // GET /api/compliance — compliance aggregate for the dashboard.
-import { getDb, ensureSchema, config, statusFor } from './_db.js';
+import { getDb, ensureSchema, config, statusFor, safeEqual } from './_db.js';
 
 export default async function handler(req, res) {
-  res.setHeader('access-control-allow-origin', '*');
+  // Same-origin (dashboard served from /public on this project) — no CORS
+  // header needed. Dropping the wildcard prevents cross-origin pages from
+  // reading aggregate compliance data even if they obtain the token.
   if (req.method !== 'GET') {
     res.status(405).json({ error: 'method not allowed' });
     return;
@@ -10,17 +12,11 @@ export default async function handler(req, res) {
 
   const { dashboardToken, staleHours, minVersion } = config();
   if (dashboardToken) {
-    let provided = '';
+    // Authorization header only. The previous ?token=... fallback leaked the
+    // token into access logs, browser history and Referer headers.
     const auth = req.headers['authorization'] || '';
-    if (auth.startsWith('Bearer ')) provided = auth.slice(7);
-    if (!provided) {
-      try {
-        provided = new URL(req.url, 'http://x').searchParams.get('token') || '';
-      } catch (_) {
-        /* noop */
-      }
-    }
-    if (provided !== dashboardToken) {
+    const provided = auth.startsWith('Bearer ') ? auth.slice(7) : '';
+    if (!safeEqual(provided, dashboardToken)) {
       res.status(401).json({ error: 'unauthorized' });
       return;
     }
@@ -63,6 +59,7 @@ export default async function handler(req, res) {
       devices
     });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error('compliance handler error:', err);
+    res.status(500).json({ error: 'internal error' });
   }
 }
