@@ -1,5 +1,10 @@
 # Asistente de Cita Previa de Extranjería (extensión de Chrome)
 
+Página oficial del procedimiento:
+<https://mptmd.sede.gob.es/pagina?id=Extranjeria-cita-previa-extranjeria>. Su botón
+«Acceder al procedimiento» lleva a <https://icp.administracionelectronica.gob.es/icpplus/index.html>,
+que es la página donde empieza la extensión.
+
 Vigila la web **oficial** de cita previa (`icp.administracionelectronica.gob.es`) y, en
 cuanto aparecen huecos, **rellena los datos de cada persona en segundos** y te deja en la
 pantalla final con el botón **CONFIRMAR** marcado. Está pensada para una familia: tú y tus
