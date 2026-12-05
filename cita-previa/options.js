@@ -1,5 +1,5 @@
 const $ = (id) => document.getElementById(id);
-const CFG_FIELDS = ['provincia', 'oficina', 'tramite', 'motivo', 'intervalSec', 'telegramToken', 'telegramChatId'];
+const CFG_FIELDS = ['provincia', 'oficina', 'tramite', 'motivo'];
 const STATUS_FIELDS = ['status', 'justificante', 'bookedAt', 'bookedText'];
 
 const DEFAULT_TRAMITES = [
@@ -59,7 +59,6 @@ async function save() {
   }
   const cfg = { ...config };
   CFG_FIELDS.forEach((k) => { cfg[k] = $(k).value.trim(); });
-  cfg.intervalSec = Math.max(CP.MIN_INTERVAL_SEC, parseInt(cfg.intervalSec, 10) || CP.DEFAULT_CONFIG.intervalSec);
   cfg.autoSelectSlot = $('autoSelectSlot').checked;
   config = cfg;
   await chrome.storage.local.set({ config: cfg, profiles });
@@ -129,26 +128,6 @@ function fillCatalog(cat) {
 CFG_FIELDS.forEach((k) => $(k).addEventListener('input', scheduleSave));
 $('autoSelectSlot').addEventListener('change', scheduleSave);
 $('addPerson').onclick = () => { profiles.push(CP.emptyProfile(profiles.length)); renderPeople(); save(); };
-$('testAlarm').onclick = () => chrome.runtime.sendMessage({ type: 'TEST_ALARM' });
-$('testNotify').onclick = () => chrome.runtime.sendMessage({ type: 'TEST_NOTIFY' });
-
-function tgMsg(text, ok) {
-  $('tgMsg').textContent = text;
-  $('tgMsg').style.color = ok ? 'var(--green)' : 'var(--red)';
-}
-$('detectChat').onclick = async () => {
-  const token = $('telegramToken').value.trim();
-  if (!token) return tgMsg('Primero pega el token del bot.', false);
-  const r = await chrome.runtime.sendMessage({ type: 'DETECT_CHAT_ID', token });
-  if (r && r.ok) { $('telegramChatId').value = r.chatId; await save(); tgMsg('Chat detectado ✓. Pulsa «Probar».', true); }
-  else tgMsg((r && r.error) || 'No se pudo detectar.', false);
-};
-$('testTelegram').onclick = async () => {
-  await save();
-  const r = await chrome.runtime.sendMessage({ type: 'TEST_TELEGRAM' });
-  tgMsg(r && r.ok ? 'Mensaje enviado ✓. Míralo en Telegram.' : (r && r.error) || 'No se pudo enviar.', !!(r && r.ok));
-};
-
 // Si el asistente guarda oficina/trámite desde la web o marca una cita como reservada, refrescar.
 chrome.storage.onChanged.addListener((changes) => {
   if (changes.config && document.activeElement.tagName !== 'INPUT') {
@@ -172,10 +151,10 @@ chrome.storage.onChanged.addListener((changes) => {
 function renderBar(st) {
   st = st || {};
   let title = 'Parado';
-  let msg = 'Rellena los datos y pulsa «Empezar a buscar».';
+  let msg = 'Rellena los datos y pulsa «Empezar».';
   if (st.running && st.paused) { title = '⏸ En pausa: necesito tu ayuda'; msg = st.pauseReason; }
-  else if (st.running && st.stage === 'SEARCHING') { title = `🔎 Buscando citas… (comprobaciones: ${st.checks || 0})`; msg = st.message || 'Deja abierta la pestaña de la web oficial.'; }
-  else if (st.running) { title = '🔔 ¡HAY CITAS! Ve a la pestaña de la web oficial'; msg = st.message || ''; }
+  else if (st.running && st.stage === 'SEARCHING') { title = '🟢 En marcha: ve a la pestaña de la web oficial y pulsa Enter'; msg = st.message || ''; }
+  else if (st.running) { title = '🔔 ¡HAY CITAS! Sigue en la pestaña de la web oficial'; msg = st.message || ''; }
   else if (st.stage === 'FINISHED') { title = '✅ ¡Todas las citas reservadas!'; msg = st.message || ''; }
   else if (st.message) msg = st.message;
   $('barTitle').textContent = title;

@@ -136,6 +136,14 @@ ${script}
   site.handle = async (route) => {
     const url = new URL(route.request().url());
     site.requests.push({ path: url.pathname, params: Object.fromEntries(url.searchParams) });
+    if (site.blocked) {
+      // Página del cortafuegos de la web real cuando rechaza una petición.
+      return route.fulfill({
+        status: 200,
+        contentType: 'text/html',
+        body: '<html><head><title>Request Rejected</title></head><body>The requested URL was rejected. Please consult with your administrator.<br><br>Your support ID is: 14541277779789425132<br><br><a href="javascript:history.back();">[Go Back]</a></body></html>',
+      });
+    }
     const fn = routes[url.pathname];
     if (!fn) return route.fulfill({ status: 404, contentType: 'text/html', body: '<h1>404</h1>' });
     return route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: fn(url.searchParams) });

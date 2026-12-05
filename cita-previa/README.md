@@ -5,73 +5,72 @@ Página oficial del procedimiento:
 «Acceder al procedimiento» lleva a <https://icp.administracionelectronica.gob.es/icpplus/index.html>,
 que es la página donde empieza la extensión.
 
-Vigila la web **oficial** de cita previa (`icp.administracionelectronica.gob.es`) y, en
-cuanto aparecen huecos, **rellena los datos de cada persona en segundos** y te deja en la
-pantalla final con el botón **CONFIRMAR** marcado. Está pensada para una familia: tú y tus
-hijas (o las personas que añadas). Reserva una cita detrás de otra.
+La extensión **rellena al instante** cada pantalla de la cita previa con los datos de la persona
+que toca (provincia, oficina, trámite, NIE, nombre, país, teléfono, email, primera hora libre) y
+**marca en rojo el botón siguiente con el foco puesto**: solo tienes que pulsar **Enter**. Está
+pensada para una familia: reserva una cita detrás de otra, una por persona.
 
-## Por qué es más rápido que una web de avisos
+## Por qué no navega sola
 
-Una web de avisos te dice «hay citas» y luego tienes que abrir la web oficial, elegir
-provincia, oficina, trámite, escribir el NIE, nombre, país, teléfono, email… Eso son 1–2
-minutos y las citas de Madrid desaparecen en segundos.
+La web oficial tiene un cortafuegos que rechaza la navegación automática. Muestra este aviso:
 
-Esta extensión ya está **dentro** de la web oficial, en tu navegador: cuando detecta citas
-hace todo eso sola (unos 5–10 segundos), elige la primera hora libre, marca las casillas y
-suena una alarma. Tú solo pulsas **CONFIRMAR** (y metes el código SMS si te lo piden).
-Después empieza sola con la siguiente persona en otra pestaña.
+> The requested URL was rejected. Please consult with your administrator.
 
-## Instalación (5 minutos)
+Si se insiste, puede bloquear tu conexión durante horas y entonces tampoco podrías pedir la cita a
+mano. Por eso el asistente **no pulsa ningún botón por ti** y no intenta esquivar ese bloqueo. Lo
+que ahorra tiempo de verdad es no tener que escribir nada: con el asistente pasas por todas las
+pantallas en unos 15 segundos pulsando Enter.
+
+Para saber **cuándo** hay citas, usa una web de avisos (por ejemplo buscacita.es). Cuando te avise,
+pulsa «Empezar».
+
+## Instalación
 
 1. Descarga y descomprime la carpeta `cita-previa`.
 2. En Chrome abre `chrome://extensions`.
 3. Activa **Modo de desarrollador** (arriba a la derecha).
-4. Pulsa **Cargar descomprimida** y elige la carpeta `cita-previa`.
-5. Se abrirá la página de **Opciones**. Fija el icono en la barra (icono del puzzle → chincheta).
+4. Pulsa **Cargar descomprimida** y elige la carpeta `cita-previa` (la que tiene `manifest.json`).
+5. Se abre la página de **Opciones**. Fija el icono en la barra (icono del puzle → chincheta).
+
+Para actualizar: copia los archivos nuevos **dentro de la misma carpeta**, reemplazando los viejos,
+y pulsa ↻ en la tarjeta de la extensión en `chrome://extensions`. Tus datos se conservan.
 
 ## Configuración
 
-1. **Personas**: nombre y apellidos tal y como están en el documento, tipo de documento
-   (NIE / pasaporte), número, país de nacionalidad. Teléfono y email basta con ponerlos en la
-   persona 1. Si la web pide año de nacimiento o caducidad de la tarjeta, rellénalos también.
-2. **Trámite y oficina** (lo más fiable):
-   - Abre la web oficial, elige **Madrid** y pulsa Aceptar.
-   - Elige la oficina (o «Cualquier oficina») y tu trámite en los desplegables.
-   - Pulsa **«Guardar esta selección»** en el recuadro del asistente (abajo a la derecha).
-3. **Avisos**: pulsa «Probar alarma». Opcional: aviso al móvil por Telegram (pasos en Opciones).
+1. **Personas**: nombre y apellidos como en el documento, tipo de documento, número y país de
+   nacionalidad. Si tu país no sale en la lista, escríbelo a mano (p. ej. `CHILE`). Teléfono y
+   email basta con ponerlos en la persona 1.
+2. **Trámite**: por ejemplo `TOMA DE HUELLAS`. Lo más seguro es elegirlo en la web oficial y pulsar
+   **«Guardar esta selección»** en el recuadro del asistente.
+3. **Oficina**: vacía = «Cualquier oficina» (más posibilidades).
 
 ## Uso
 
-- Pulsa el icono de la extensión → **Empezar a buscar**. Se abre una pestaña con la web oficial.
-- Deja esa pestaña abierta y el ordenador encendido, con sonido. No hace falta mirarla.
-- Cuando haya citas: alarma + notificación + la pestaña se pone delante. Revisa los datos y
-  pulsa **CONFIRMAR**. La pestaña con el justificante se queda abierta: guárdalo o imprímelo
-  (también te llega por email).
-- Si algo falla (por ejemplo la web rechaza un NIE), el asistente **se pausa y te avisa** en vez
-  de insistir. Corrige el dato en Opciones y pulsa **Reanudar**.
+1. Pulsa **«▶ Empezar»** (abajo en Opciones o en el icono de la extensión).
+2. En cada pantalla de la web oficial, pulsa **Enter** (o el botón marcado en rojo).
+3. Si no hay citas, el recuadro te ofrece **«Volver a intentar»**. No lo pulses sin parar:
+   espera a un aviso o deja pasar un rato.
+4. Si hay citas, al final verás oficina, día y hora. Revísalos y pulsa **CONFIRMAR con el ratón**
+   (Enter ahí no confirma, para evitar errores). Si te piden código SMS, escríbelo antes.
+5. La pestaña con el justificante se queda abierta (también llega por email) y se abre otra para
+   la siguiente persona.
 
-## Lo que hace y lo que no
+Si la web rechaza un dato (por ejemplo un NIE mal escrito), el asistente se pausa y te lo dice.
+Corrígelo en Opciones y pulsa **Reanudar**.
 
-- Comprueba como mucho cada 45 s (por defecto 60 s), como una persona dándole a recargar. La web
-  oficial bloquea temporalmente a quien hace demasiadas peticiones; si eso ocurre, el asistente
-  espera 10 minutos solo.
-- **No** resuelve captchas ni se salta ninguna protección: si la web te pide un captcha o el
-  código SMS, lo haces tú.
-- **No** pulsa el botón final «Confirmar»: una cita con datos equivocados no te sirve y puede
-  impedirte pedir otra.
-- Tus datos se guardan solo en tu ordenador (almacenamiento local de Chrome) y solo se escriben
-  en la web oficial. A Telegram solo se envía el nombre de pila y el número de justificante.
-- Las citas de extranjería son **gratuitas**. No pagues nunca a nadie por una.
+## Privacidad
 
-## Aviso importante
+Tus datos se guardan solo en tu ordenador (almacenamiento local de Chrome) y solo se escriben en la
+web oficial. La extensión no envía nada a ningún otro sitio.
 
-Esta extensión se ha probado de principio a fin contra una **copia simulada** de la web oficial
-(`test/mock-site.mjs`), con los mismos identificadores de campos que usa la web real. Si la web
-oficial cambia algún paso, el asistente se pausará y te avisará; en ese caso puedes seguir a mano
-en la misma pestaña.
+Las citas de extranjería son **gratuitas**. No pagues nunca a nadie por una.
 
 ## Pruebas (para desarrolladores)
 
 ```bash
 node test/e2e.mjs   # necesita el paquete playwright con Chromium
 ```
+
+La prueba recorre una copia simulada de la web oficial (`test/mock-site.mjs`): comprueba que el
+asistente rellena cada pantalla, que no avanza solo, que la pantalla final no se confirma con
+Enter, la pausa ante datos rechazados y el aviso del cortafuegos.

@@ -22,7 +22,6 @@ const context = await chromium.launchPersistentContext(userDir, {
   args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`],
 });
 await context.route('https://icp.administracionelectronica.gob.es/**', site.handle);
-await context.route('https://api.telegram.org/**', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{"ok":true}' }));
 
 let [sw] = context.serviceWorkers();
 if (!sw) sw = await context.waitForEvent('serviceworker');
@@ -92,7 +91,7 @@ step('Opciones: lo que se escribe en varios ratos (con guardados automáticos en
 await sw.evaluate(async () => {
   await chrome.storage.local.set({
     state: {},
-    config: { ...CP.DEFAULT_CONFIG, tramite: 'toma de huellas', intervalSec: 45 },
+    config: { ...CP.DEFAULT_CONFIG, tramite: 'toma de huellas' },
     profiles: [
       { ...CP.emptyProfile(0), nombre: 'María Pérez Gómez', documento: 'y-1234567-z', pais: 'Venezuela', telefono: '+34 600 111 222', email: 'maria@example.com' },
       { ...CP.emptyProfile(1), nombre: 'Lucía Pérez', documento: 'Y7654321A', pais: 'Chile' }, // escrito a mano
@@ -101,100 +100,150 @@ await sw.evaluate(async () => {
   });
 });
 
-// ---------------------------------------------------------------- 1) sin citas
-step('Empieza: debe recorrer provincia → oficina/trámite → info → datos → solicitar → "no hay citas"');
-// Se empieza desde el botón de la barra de Opciones, como lo hará la usuaria.
+// ---------------------------------------------------------------- utilidades del modo asistido
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const icpPage = () => context.pages().filter((pg) => pg.url().includes('icp.administracionelectronica')).at(-1);
+const panel = (pg) => pg.locator('#cita-previa-asistente');
+
+async function focusedHighlighted(pg) {
+  try {
+    return await pg.evaluate(() => !!(document.activeElement && document.activeElement.classList.contains('cp-highlight')));
+  } catch (e) {
+    return false; // la página está cambiando
+  }
+}
+
+// Hace de persona: en cada pantalla espera a que el asistente marque y enfoque
+// el botón siguiente y pulsa Enter, hasta que se cumpla `pred`.
+async function enterUntil(desc, pred, timeout = 30000) {
+  const t0 = Date.now();
+  while (Date.now() - t0 < timeout) {
+    const s = await getState();
+    if (pred(s)) return s;
+    const pg = icpPage();
+    if (pg && (await focusedHighlighted(pg))) {
+      const before = pg.url();
+      await pg.keyboard.press('Enter');
+      await pg.waitForURL((u) => u.href !== before, { timeout: 5000 }).catch(() => {});
+    }
+    await sleep(200);
+  }
+  throw new Error(`Timeout esperando: ${desc}\nstate=${JSON.stringify((await getState()).state, null, 1)}`);
+}
+
+// ---------------------------------------------------------------- 1) empieza y NO navega solo
+step('Empieza: rellena la provincia y marca «Aceptar», pero no lo pulsa');
 const opts = await context.newPage();
 await opts.goto(`chrome-extension://${extId}/options.html`);
 await opts.waitForSelector('[data-k="documento"]');
 await opts.click('#startBtn');
 await waitFor('arrancado', (x) => !!(x.state && x.state.running));
-let s = await waitFor('primera comprobación sin citas', (x) => x.state.checks >= 1);
-assert.equal(s.state.stage, 'SEARCHING');
-assert.ok(s.state.nextCheckAt > Date.now() + 40000, 'la siguiente comprobación se programa a ~45 s');
-const sedeReq = site.requests.find((q) => q.path === '/icpplustiem/citar' && q.params.sede === '99');
-assert.ok(sedeReq, 'eligió "Cualquier oficina" (y sobrevivió a la recarga de la página)');
+let pg = await tabPage('/icpplus/index.html');
+await pg.waitForFunction(() => document.activeElement && document.activeElement.id === 'btnAceptar', null, { timeout: 8000 });
+assert.equal(await pg.inputValue('#form'), '/icpplustiem/citar?p=28&locale=es', 'Madrid elegida');
+await sleep(2500);
+assert.ok(pg.url().includes('/icpplus/index.html'), 'sigue en la misma pantalla: no ha pulsado nada');
+assert.equal(site.requests.filter((q) => q.path === '/icpplustiem/citar').length, 0);
+step('OK · espera a que la persona pulse Enter');
+
+// ---------------------------------------------------------------- 2) Enter, Enter... → no hay citas
+step('Pulsando Enter en cada pantalla llega a «no hay citas»');
+let s = await enterUntil('sin citas', (x) => x.state.checks >= 1);
 const dataReq = site.requests.find((q) => q.path === '/icpplustiem/acValidarEntrada');
 assert.equal(dataReq.params.doc, 'Y1234567Z', 'NIE normalizado');
 assert.equal(dataReq.params.name, 'MARÍA PÉREZ GÓMEZ');
 assert.equal(dataReq.params.pais, '248');
 assert.equal(dataReq.params.tramite, '4010', 'trámite de huellas del segundo grupo');
+assert.ok(site.requests.some((q) => q.path === '/icpplustiem/citar' && q.params.sede === '99'), 'Cualquier oficina');
+pg = await tabPage('acCitar');
+await panel(pg).locator('button', { hasText: 'Volver a intentar' }).waitFor();
 step(`OK · ${s.state.message}`);
-
-const searchPage = await tabPage('acCitar');
 if (SHOTS) {
-  await searchPage.setViewportSize({ width: 1100, height: 700 });
-  await searchPage.screenshot({ path: path.join(SHOTS, '1-buscando.png') });
+  await pg.setViewportSize({ width: 1100, height: 700 });
+  await pg.screenshot({ path: path.join(SHOTS, '1-sin-citas.png') });
 }
 
-// ---------------------------------------------------------------- 2) aparecen citas
-step('Aparecen citas: la siguiente comprobación debe llegar hasta "Confirmar" sola');
+// ---------------------------------------------------------------- 3) hay citas → hasta Confirmar
+step('Hay citas: «Volver a intentar» y Enter hasta la pantalla de Confirmar');
 site.available = true;
-await sw.evaluate(() => self.__test.onRecheck());
-s = await waitFor('pantalla de confirmar (persona 1)', (x) => x.state.stage === 'CONFIRMING');
-let p1 = await tabPage('acVerificarCita');
+await panel(pg).locator('button', { hasText: 'Volver a intentar' }).click();
+s = await enterUntil('confirmar persona 1', (x) => x.state.stage === 'CONFIRMING');
+const p1 = await tabPage('acVerificarCita');
+await p1.waitForSelector('#btnConfirmar.cp-highlight');
 assert.equal(await p1.isChecked('#chkTotal'), true);
 assert.equal(await p1.isChecked('#enviarCorreo'), true);
-assert.ok((await p1.getAttribute('#btnConfirmar', 'class')).includes('cp-highlight'));
+assert.equal(await p1.evaluate(() => document.activeElement && document.activeElement.id), '', 'Confirmar NO tiene el foco: un Enter de más no confirma');
 const contactReq = site.requests.filter((q) => q.path === '/icpplustiem/acOfertarCita').at(-1);
 assert.equal(contactReq.params.tel, '600111222');
 assert.equal(contactReq.params.email, 'maria@example.com');
-assert.equal(site.requests.filter((q) => q.path === '/icpplustiem/acVerificarCita').at(-1).params.cita, '1', 'eligió la primera hora');
-assert.equal(site.bookings.length, 0, 'NO confirma sola');
-step('OK · parada en Confirmar, casillas marcadas, botón resaltado, sin confirmar');
+assert.equal(site.requests.filter((q) => q.path === '/icpplustiem/acVerificarCita').at(-1).params.cita, '1', 'primera hora');
+assert.equal(site.bookings.length, 0, 'no confirma sola');
+await p1.keyboard.press('Enter');
+await sleep(800);
+assert.equal(site.bookings.length, 0, 'Enter en la pantalla final tampoco confirma');
+step('OK · en Confirmar, con casillas marcadas, sin confirmar');
 if (SHOTS) {
   await p1.setViewportSize({ width: 1100, height: 700 });
   await p1.screenshot({ path: path.join(SHOTS, '2-confirmar.png') });
 }
 
-// ---------------------------------------------------------------- 3) el usuario confirma → persona 2
-step('El usuario pulsa Confirmar → se guarda el justificante y empieza la persona 2 en otra pestaña');
+// ---------------------------------------------------------------- 4) confirma → persona 2
+step('Clic en Confirmar → justificante guardado y persona 2 en otra pestaña');
 await p1.click('#btnConfirmar');
 s = await waitFor('persona 1 reservada', (x) => x.profiles[0].status === 'booked');
 assert.equal(s.profiles[0].justificante, 'JUS0000001');
-s = await waitFor('persona 2 en confirmar', (x) => x.state.stage === 'CONFIRMING' && x.state.profileIdx === 1);
+s = await enterUntil('confirmar persona 2', (x) => x.state.stage === 'CONFIRMING' && x.state.profileIdx === 1);
 const lastData = site.requests.filter((q) => q.path === '/icpplustiem/acValidarEntrada').at(-1);
 assert.equal(lastData.params.doc, 'Y7654321A');
 assert.equal(lastData.params.pais, '206', 'CHILE escrito a mano encaja con la lista de la web');
 assert.equal(site.requests.filter((q) => q.path === '/icpplustiem/acOfertarCita').at(-1).params.tel, '600111222', 'usa el teléfono de la persona 1');
-const p2 = context.pages().filter((pg) => pg.url().includes('acVerificarCita')).at(-1);
-await p2.click('#btnConfirmar');
-s = await waitFor('persona 2 reservada', (x) => x.profiles[1].status === 'booked');
+await (await tabPage('acVerificarCita')).click('#btnConfirmar');
+await waitFor('persona 2 reservada', (x) => x.profiles[1].status === 'booked');
 step('OK · persona 2 reservada');
 
-// ---------------------------------------------------------------- 4) datos erróneos → pausa
-step('Persona 3 tiene el NIE mal: debe pausarse y avisar en vez de insistir');
-s = await waitFor('pausa por datos rechazados', (x) => x.state.paused);
+// ---------------------------------------------------------------- 5) dato erróneo → pausa
+step('Persona 3 tiene el NIE mal: se pausa y lo dice');
+s = await enterUntil('pausa por dato rechazado', (x) => x.state.paused);
 assert.match(s.state.pauseReason, /rechazado/);
 assert.match(s.state.pauseReason, /formato del documento/);
 step(`OK · ${s.state.pauseReason}`);
 const p3 = await tabPage('acEntrada');
-if (SHOTS) {
-  await p3.setViewportSize({ width: 1100, height: 700 });
-  await p3.screenshot({ path: path.join(SHOTS, '3-pausa.png') });
-}
-
-step('Corrige el NIE y pulsa Reanudar en el panel');
 await sw.evaluate(async () => {
   const { profiles } = await chrome.storage.local.get('profiles');
   profiles[2].documento = 'Z1111111K';
   await chrome.storage.local.set({ profiles });
 });
-await p3.locator('#cita-previa-asistente').locator('button', { hasText: 'Reanudar' }).click();
-s = await waitFor('persona 3 en confirmar', (x) => x.state.stage === 'CONFIRMING' && x.state.profileIdx === 2);
-const p3c = context.pages().filter((pg) => pg.url().includes('acVerificarCita')).at(-1);
-await p3c.click('#btnConfirmar');
+await panel(p3).locator('button', { hasText: 'Reanudar' }).click();
+s = await enterUntil('confirmar persona 3', (x) => x.state.stage === 'CONFIRMING' && x.state.profileIdx === 2);
+await (await tabPage('acVerificarCita')).click('#btnConfirmar');
 s = await waitFor('terminado', (x) => x.state.stage === 'FINISHED' && !x.state.running);
 assert.deepEqual(s.profiles.map((p) => p.status), ['booked', 'booked', 'booked']);
 assert.equal(site.bookings.length, 3);
 step('OK · las 3 citas reservadas');
 
-// ---------------------------------------------------------------- 5) guardar selección desde la web
-step('Panel "Guardar esta selección" con el asistente parado');
-const pg = await context.newPage();
-await pg.goto('https://icp.administracionelectronica.gob.es/icpplustiem/citar?p=28&locale=es&sede=1');
-await pg.selectOption('select[id="tramiteGrupo[1]"]', '4036');
-await pg.locator('#cita-previa-asistente').locator('button', { hasText: 'Guardar esta selección' }).click();
+// ---------------------------------------------------------------- 6) cortafuegos
+step('Si la web devuelve «The requested URL was rejected», lo explica y no reintenta');
+site.blocked = true;
+const before = site.requests.length;
+const pb = await context.newPage();
+await pb.goto('https://icp.administracionelectronica.gob.es/icpplus/index.html');
+await panel(pb).getByText('La web oficial ha rechazado la petición').waitFor();
+await sleep(2000);
+assert.equal(site.requests.length, before + 1, 'ninguna petición extra');
+if (SHOTS) {
+  await pb.setViewportSize({ width: 1100, height: 600 });
+  await pb.screenshot({ path: path.join(SHOTS, '3-bloqueo.png') });
+}
+await pb.close();
+site.blocked = false;
+step('OK · aviso mostrado, sin reintentos');
+
+// ---------------------------------------------------------------- 7) guardar selección desde la web
+step('Panel «Guardar esta selección» con el asistente parado');
+const ps = await context.newPage();
+await ps.goto('https://icp.administracionelectronica.gob.es/icpplustiem/citar?p=28&locale=es&sede=1');
+await ps.selectOption('select[id="tramiteGrupo[1]"]', '4036');
+await panel(ps).locator('button', { hasText: 'Guardar esta selección' }).click();
 s = await waitFor('config guardada', (x) => /RECOGIDA DE TARJETA/.test(x.config.tramite));
 assert.match(s.config.oficina, /CASA CAMPO/);
 step(`OK · oficina="${s.config.oficina}" trámite="${s.config.tramite}"`);

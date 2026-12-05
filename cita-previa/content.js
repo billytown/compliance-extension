@@ -1,7 +1,8 @@
 /* Content script: se ejecuta solo en icp.administracionelectronica.gob.es.
- * Reconoce en qué pantalla de la cita previa estás y hace el siguiente paso
- * (elegir provincia/trámite, rellenar datos, pulsar "Solicitar cita"...).
- * Nunca pulsa el botón final "Confirmar": eso lo haces tú. */
+ * Reconoce en qué pantalla de la cita previa estás, la rellena con los datos
+ * de la persona que toca y marca el botón siguiente (con el foco puesto, así
+ * basta con pulsar Enter). No pulsa ningún botón por ti: la web oficial
+ * rechaza la navegación automática y el asistente lo respeta. */
 (function () {
   if (window.__citaPreviaAsistente) return;
   window.__citaPreviaAsistente = true;
@@ -86,9 +87,13 @@
     if (el && !el.checked) el.click();
   }
 
-  function press(el) {
+  // Marca el botón siguiente y le da el foco: la persona pulsa Enter (o hace clic).
+  function next(el) {
     if (!el || unloading) return false;
-    el.click();
+    highlight(el);
+    try { el.focus({ preventScroll: true }); } catch (e) { /* nada */ }
+    const label = ((el.value || el.textContent || '') + '').trim();
+    showHint(`👉 Pulsa Enter (o el botón «${label}» marcado en rojo).`);
     return true;
   }
 
@@ -191,7 +196,7 @@
         if (!opt) return pauseReq(`No encuentro la provincia «${cfg.provincia}» en la lista.`);
         setSelect(sel, opt);
         await settle(300);
-        return press($('#btnAceptar') || buttonByText(/^aceptar/i));
+        return next($('#btnAceptar') || buttonByText(/^aceptar/i));
       }
 
       case 'TRAMITE': {
@@ -220,12 +225,12 @@
         }
         setSelect(found.s, found.o);
         await settle(400);
-        return press($('#btnAceptar') || buttonByText(/^aceptar/i));
+        return next($('#btnAceptar') || buttonByText(/^aceptar/i));
       }
 
       case 'INFO':
         await settle(300);
-        return press($('#btnEntrar'));
+        return next($('#btnEntrar'));
 
       case 'DATA': {
         const radioIds = { NIE: 'rdbTipoDocNie', PASAPORTE: 'rdbTipoDocPas', DNI: 'rdbTipoDocDni' };
@@ -253,19 +258,19 @@
           setInput(fecha, CP.isoToEs(p.caducidad));
         }
         await settle(500);
-        return press($('#btnEnviar') || buttonByText(/^aceptar/i));
+        return next($('#btnEnviar') || buttonByText(/^aceptar/i));
       }
 
       case 'MENU':
         await settle(300);
-        return press(($('#btnEnviar') && /solicitar/i.test($('#btnEnviar').value || $('#btnEnviar').textContent) && $('#btnEnviar')) || buttonByText(/^solicitar cita/i));
+        return next(($('#btnEnviar') && /solicitar/i.test($('#btnEnviar').value || $('#btnEnviar').textContent) && $('#btnEnviar')) || buttonByText(/^solicitar cita/i));
 
       case 'OFFICE': {
         const sel = $('select#idSede');
         const opt = (cfg.oficina && findOption(sel, cfg.oficina)) || realOptions(sel)[0];
         if (opt) setSelect(sel, opt);
         await settle(200);
-        return press($('#btnSiguiente') || buttonByText(/^siguiente/i));
+        return next($('#btnSiguiente') || buttonByText(/^siguiente/i));
       }
 
       case 'CONTACT': {
@@ -276,30 +281,34 @@
         setInput($('#emailDOS'), p.email);
         if ($('#txtObservaciones') && cfg.motivo) setInput($('#txtObservaciones'), cfg.motivo);
         await settle(200);
-        return press($('#btnSiguiente') || buttonByText(/^siguiente/i));
+        return next($('#btnSiguiente') || buttonByText(/^siguiente/i));
       }
 
       case 'SLOTS': {
         const radios = slotRadios();
         if (!cfg.autoSelectSlot) {
           highlight(radios[0]);
+          showHint('Elige una hora y pulsa Siguiente.');
           return;
         }
         radios[0].click();
         await sleep(150);
-        return press($('#btnSiguiente') || buttonByText(/^siguiente/i));
+        return next($('#btnSiguiente') || buttonByText(/^siguiente/i));
       }
 
       case 'HUECOS':
         highlight($$('[id^="HUECO"]')[0]);
+        showHint('Pulsa sobre la hora que quieras (la primera está marcada en rojo).');
         return;
 
       case 'VERIFY': {
         check($('#chkTotal'));
         check($('#enviarCorreo'));
         const sms = $('#txtCodigoVerificacion');
+        // El botón final no recibe el foco: confirmar tiene que ser un clic pensado.
         highlight($('#btnConfirmar') || buttonByText(/^confirmar/i));
         if (sms) { highlight(sms); sms.focus(); }
+        showHint(`Revisa oficina, día y hora${sms ? ', escribe el código SMS' : ''} y pulsa CONFIRMAR con el ratón.`);
         return;
       }
     }
@@ -309,7 +318,6 @@
 
   let panel = null;
   let panelCtx = null;
-  let originalTitle = document.title;
 
   function ensurePanel() {
     if (panel) return panel;
@@ -339,26 +347,19 @@
         <div class="body">
           <div class="who"></div>
           <div class="msg"></div>
-          <div class="cd"></div>
           <div class="btns"></div>
         </div>
       </div>`;
     root.querySelector('.x').addEventListener('click', () => { host.style.display = 'none'; });
     document.documentElement.appendChild(host);
     panel = { host, root };
-    setInterval(updateCountdown, 1000);
     return panel;
   }
 
-  function updateCountdown() {
-    if (!panel || !panelCtx) return;
-    const el = panel.root.querySelector('.cd');
-    if (panelCtx.nextCheckAt && panelCtx.nextCheckAt > Date.now() && !panelCtx.paused) {
-      const s = Math.ceil((panelCtx.nextCheckAt - Date.now()) / 1000);
-      el.textContent = `Próxima comprobación en ${s} s · comprobaciones: ${panelCtx.checks}`;
-    } else {
-      el.textContent = panelCtx.checks ? `Comprobaciones: ${panelCtx.checks}` : '';
-    }
+  let hint = '';
+  function showHint(text) {
+    hint = text;
+    if (panel && panelCtx && !panelCtx.paused) panel.root.querySelector('.msg').textContent = text;
   }
 
   function button(label, onClick, primary) {
@@ -368,12 +369,6 @@
     b.addEventListener('click', onClick);
     return b;
   }
-
-  const PAGE_HINTS = {
-    VERIFY: 'Revisa los datos y pulsa CONFIRMAR (botón marcado en rojo). Si te pide código SMS, escríbelo antes.',
-    HUECOS: 'Pulsa sobre la hora que quieras (marcada en rojo).',
-    SLOTS: 'Elige una hora y pulsa Siguiente.',
-  };
 
   function renderPanel(ctx, page) {
     panelCtx = ctx;
@@ -385,24 +380,32 @@
 
     let msg = ctx.message || '';
     if (ctx.paused) msg = '⏸ ' + ctx.pauseReason;
-    else if (PAGE_HINTS[page] && (page !== 'SLOTS' || !ctx.config.autoSelectSlot)) msg = PAGE_HINTS[page];
+    else if (hint) msg = hint;
     root.querySelector('.msg').textContent = msg;
 
     head.className = 'head ' + (ctx.paused ? 'wait' : ctx.stage === 'SEARCHING' ? '' : 'alert');
     root.querySelector('.title').textContent = ctx.paused
       ? 'Asistente · en pausa'
-      : ctx.stage === 'SEARCHING' ? 'Asistente · buscando cita' : '¡CITA! Asistente reservando';
+      : ctx.stage === 'SEARCHING' ? 'Asistente · pide cita' : '¡HAY CITAS! Sigue así';
 
-    if (ctx.stage !== 'SEARCHING' && !ctx.paused) {
-      document.title = '🔴 ¡CITA! ' + originalTitle;
-      btns.appendChild(button('Silenciar alarma', () => send({ type: 'STOP_SOUND' })));
-    } else {
-      document.title = originalTitle;
+    if (page === 'NO_CITAS' || page === 'EXPIRED') {
+      btns.appendChild(button('Volver a intentar', () => { location.href = ctx.config.startUrl; }, true));
     }
     if (ctx.paused) btns.appendChild(button('Reanudar', async () => { await send({ type: 'RESUME' }); run(); }, true));
     btns.appendChild(button('Saltar persona', () => send({ type: 'SKIP' })));
-    btns.appendChild(button('Parar', async () => { await send({ type: 'STOP' }); panel.host.remove(); panel = null; document.title = originalTitle; }));
-    updateCountdown();
+    btns.appendChild(button('Parar', async () => { await send({ type: 'STOP' }); panel.host.remove(); panel = null; }));
+  }
+
+  // Aviso cuando la web oficial rechaza la petición (cortafuegos), haya o no asistente en marcha.
+  function renderBlockedPanel() {
+    const { root } = ensurePanel();
+    root.querySelector('.head').className = 'head wait';
+    root.querySelector('.title').textContent = 'Asistente Cita Previa';
+    root.querySelector('.who').textContent = 'La web oficial ha rechazado la petición';
+    root.querySelector('.msg').textContent =
+      'Es el cortafuegos de la web, no un fallo de tus datos. Suele pasar tras muchos intentos seguidos o al recargar páginas. ' +
+      'Espera 30–60 minutos sin entrar y vuelve a empezar desde el icono de la extensión.';
+    root.querySelector('.btns').innerHTML = '';
   }
 
   // Panel cuando el asistente NO está en marcha: en la pantalla de oficina/trámite
@@ -427,7 +430,7 @@
       }
       const tramite = trSel.options[trSel.selectedIndex].text.trim();
       await send({ type: 'SAVE_SELECTION', oficina, tramite });
-      root.querySelector('.msg').textContent = `✓ Guardado.\nOficina: ${oficina || 'Cualquier oficina'}\nTrámite: ${tramite}\n\nAhora pulsa «Empezar» en el icono de la extensión.`;
+      root.querySelector('.msg').textContent = `✓ Guardado.\nOficina: ${oficina || 'Cualquier oficina'}\nTrámite: ${tramite}\n\nCuando quieras pedir la cita, pulsa «Empezar» en el icono de la extensión.`;
     }, true));
   }
 
@@ -442,13 +445,14 @@
       collectCatalog();
       let ctx = await send({ type: 'CTX' });
       if (!ctx || !ctx.active) {
-        if (!(ctx && ctx.running)) renderIdlePanel();
+        if (detectPage('') === 'BLOCKED') renderBlockedPanel();
+        else if (!(ctx && ctx.running)) renderIdlePanel();
         return;
       }
       let page = detectPage(ctx.stage);
       if (page === 'UNKNOWN') {
         // Puede ser una pantalla intermedia que redirige sola: esperamos un poco.
-        await sleep(ctx.stage === 'SEARCHING' ? 15000 : 3000);
+        await sleep(3000);
         if (unloading) return;
         page = detectPage(ctx.stage);
       }
@@ -457,6 +461,7 @@
           : page === 'VERIFY' ? { sms: !!$('#txtCodigoVerificacion') }
             : { pageText: errorText() };
       ctx = await send({ type: 'PAGE', page, detail });
+      if (page === 'BLOCKED') return renderBlockedPanel();
       if (!ctx || !ctx.active || ctx.done) return;
       renderPanel(ctx, page);
       if (ctx.paused) return;
@@ -480,7 +485,6 @@
       panel.host.remove();
       panel = null;
       panelCtx = null;
-      document.title = originalTitle;
     }
   });
 

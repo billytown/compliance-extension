@@ -6,21 +6,15 @@ var CP = (function () {
   const OFFICIAL_HOST = 'icp.administracionelectronica.gob.es';
 
   const DEFAULT_CONFIG = {
-    // Página de entrada oficial (selector de provincia). Se pasa por ella en
-    // cada comprobación para que la sesión siempre sea válida.
+    // Página de entrada oficial (selector de provincia): es a la que lleva el
+    // botón «Acceder al procedimiento» de mptmd.sede.gob.es.
     startUrl: 'https://icp.administracionelectronica.gob.es/icpplus/index.html',
     provincia: 'Madrid',
     oficina: '', // vacío = "Cualquier oficina"
     tramite: '', // texto (o parte) del trámite tal y como sale en la web
-    intervalSec: 60,
-    autoSelectSlot: true, // elegir automáticamente la primera hora libre
+    autoSelectSlot: true, // marcar la primera hora libre
     motivo: '',
-    telegramToken: '',
-    telegramChatId: '',
   };
-
-  const MIN_INTERVAL_SEC = 45; // no martillear la web oficial
-  const BLOCKED_BACKOFF_SEC = 10 * 60;
 
   function emptyProfile(i) {
     return {
@@ -67,8 +61,6 @@ var CP = (function () {
   return {
     OFFICIAL_HOST,
     DEFAULT_CONFIG,
-    MIN_INTERVAL_SEC,
-    BLOCKED_BACKOFF_SEC,
     emptyProfile,
     norm,
     cleanDoc,

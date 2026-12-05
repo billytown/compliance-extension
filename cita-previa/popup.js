@@ -16,23 +16,19 @@ function render() {
   let cls = '';
   let big = 'Parado';
   if (st.running && st.paused) { cls = 'paused'; big = '⏸ En pausa: necesito tu ayuda'; }
-  else if (st.running && st.stage === 'SEARCHING') { cls = 'searching'; big = '🔎 Buscando citas…'; }
-  else if (st.running && st.stage === 'BOOKING') { cls = 'alert'; big = '🔔 ¡HAY CITAS! Rellenando…'; }
+  else if (st.running && st.stage === 'SEARCHING') { cls = 'searching'; big = '🟢 En marcha: pulsa Enter en la web'; }
+  else if (st.running && st.stage === 'BOOKING') { cls = 'alert'; big = '🔔 ¡HAY CITAS! Sigue pulsando Enter'; }
   else if (st.running && st.stage === 'CONFIRMING') { cls = 'alert'; big = '👉 Pulsa CONFIRMAR en la web'; }
   else if (st.stage === 'FINISHED') { cls = 'ok'; big = '✅ ¡Todas las citas reservadas!'; }
   box.className = 'status ' + cls;
   $('big').textContent = big;
   $('msg').textContent = st.paused ? st.pauseReason : st.message || 'Configura las personas y el trámite en Opciones y pulsa Empezar.';
-  const left = st.nextCheckAt && st.nextCheckAt > Date.now() ? Math.ceil((st.nextCheckAt - Date.now()) / 1000) : null;
-  $('meta').textContent = st.running
-    ? `Comprobaciones: ${st.checks || 0} · última: ${fmtTime(st.lastCheckAt)}${left != null && !st.paused ? ` · próxima en ${left} s` : ''}`
-    : '';
+  $('meta').textContent = st.running && st.checks ? `Intentos sin citas: ${st.checks} · último: ${fmtTime(st.lastCheckAt)}` : '';
 
   $('start').hidden = !!st.running;
   $('stop').hidden = !st.running;
   $('resume').hidden = !(st.running && st.paused);
   $('skip').hidden = !st.running;
-  $('silence').hidden = !(st.running && (st.stage === 'BOOKING' || st.stage === 'CONFIRMING'));
   $('tab').hidden = !st.running;
 
   const ul = $('people');
@@ -70,7 +66,6 @@ function render() {
   add('Provincia', cfg.provincia);
   add('Oficina', cfg.oficina || 'Cualquier oficina');
   add('Trámite', cfg.tramite || '⚠️ sin elegir');
-  add('Comprobar cada', `${Math.max(CP.MIN_INTERVAL_SEC, cfg.intervalSec)} s`);
 
   const log = $('log');
   log.innerHTML = '';
@@ -94,7 +89,6 @@ $('start').onclick = async () => {
 $('stop').onclick = () => send({ type: 'STOP' });
 $('resume').onclick = () => send({ type: 'RESUME' });
 $('skip').onclick = () => { if (confirm('¿Saltar a la siguiente persona?')) send({ type: 'SKIP' }); };
-$('silence').onclick = () => send({ type: 'STOP_SOUND' });
 $('opts').onclick = () => chrome.runtime.openOptionsPage();
 $('tab').onclick = async () => {
   const { state } = await chrome.storage.local.get('state');
@@ -105,5 +99,4 @@ $('tab').onclick = async () => {
 };
 
 chrome.storage.onChanged.addListener(load);
-setInterval(render, 1000);
 load();
