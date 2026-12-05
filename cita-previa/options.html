@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <title>Opciones · Cita Previa Extranjería</title>
+  <link rel="stylesheet" href="ui.css">
+  <style>
+    body { padding: 24px 16px 80px; }
+    main { max-width: 860px; margin: 0 auto; }
+    header { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; }
+    header img { width: 40px; height: 40px; }
+    .person { border-left: 4px solid var(--red); }
+    .person .top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+    .saved { position: fixed; bottom: 16px; right: 16px; background: var(--green); color: #fff; padding: 8px 14px; border-radius: 8px; opacity: 0; transition: opacity .3s; }
+    .saved.show { opacity: 1; }
+    .check { display: flex; gap: 8px; align-items: flex-start; font-size: 14px; color: var(--ink); }
+    .check input { margin-top: 3px; }
+    .inline { display: flex; gap: 8px; align-items: flex-end; flex-wrap: wrap; }
+    .inline > div { flex: 1; min-width: 200px; }
+    ol.steps { margin: 6px 0 0; padding-left: 20px; }
+  </style>
+</head>
+<body>
+<main>
+  <header><img src="icons/icon128.png" alt=""><div><h1>Cita Previa Extranjería · Opciones</h1>
+    <div class="muted small">Los datos se guardan solo en este ordenador y solo se escriben en la web oficial del Gobierno.</div></div></header>
+
+  <section class="card">
+    <h2>1 · Personas que necesitan cita</h2>
+    <p class="muted small" style="margin-top:-4px">Cada persona necesita su propia cita. El asistente las reserva una detrás de otra, empezando por la primera.
+      El teléfono y el email de la primera persona se usan también para las demás si los dejas vacíos.</p>
+    <div id="people"></div>
+    <button id="addPerson">+ Añadir persona</button>
+  </section>
+
+  <section class="card">
+    <h2>2 · Qué cita buscar</h2>
+    <div class="hint">
+      <b>La forma más segura de elegir el trámite:</b>
+      <ol class="steps">
+        <li>Abre la <a href="https://icp.administracionelectronica.gob.es/icpplus/index.html" target="_blank">web oficial de cita previa</a>, elige <b>Madrid</b> y pulsa Aceptar.</li>
+        <li>En los desplegables elige la oficina (o «Cualquier oficina») y tu trámite.</li>
+        <li>Pulsa <b>«Guardar esta selección»</b> en el recuadro rojo del asistente (abajo a la derecha). Se copiará aquí exactamente como lo escribe la web.</li>
+      </ol>
+    </div>
+    <div class="row" style="margin-top:12px">
+      <div><label for="provincia">Provincia</label><input id="provincia" type="text" list="dlProvincias"></div>
+      <div><label for="oficina">Oficina (vacío = cualquier oficina)</label><input id="oficina" type="text" list="dlSedes" placeholder="Cualquier oficina"></div>
+    </div>
+    <div class="row">
+      <div><label for="tramite">Trámite (texto completo o una parte, p. ej. «TOMA DE HUELLAS»)</label><input id="tramite" type="text" list="dlTramites"></div>
+    </div>
+    <div class="row">
+      <div><label for="motivo">Motivo de la cita (opcional, solo si la web lo pide)</label><input id="motivo" type="text"></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>3 · Cómo buscar</h2>
+    <div class="row">
+      <div><label for="intervalSec">Comprobar cada (segundos, mínimo 45)</label><input id="intervalSec" type="number" min="45" step="5"></div>
+    </div>
+    <label class="check"><input id="autoSelectSlot" type="checkbox">
+      <span>Elegir automáticamente la primera hora libre (recomendado: es lo más rápido). El botón final <b>CONFIRMAR</b> siempre lo pulsas tú.</span></label>
+    <p class="muted small">Comprobar más a menudo no ayuda: la web oficial bloquea temporalmente a quien hace demasiadas peticiones.
+      La ventaja del asistente es que, cuando aparecen huecos, rellena todo en segundos en vez de minutos.</p>
+  </section>
+
+  <section class="card">
+    <h2>4 · Avisos</h2>
+    <p class="muted small" style="margin-top:-4px">Cuando haya citas sonará una alarma, saldrá una notificación y la pestaña se pondrá delante. Deja el ordenador encendido y con sonido.</p>
+    <div class="inline" style="margin-bottom:12px">
+      <button id="testAlarm">🔊 Probar alarma</button>
+      <button id="testNotify">🔔 Probar notificación</button>
+    </div>
+    <h2 style="margin-top:16px">Aviso al móvil por Telegram (opcional)</h2>
+    <ol class="steps small muted">
+      <li>En Telegram, habla con <b>@BotFather</b>, envía <code>/newbot</code> y sigue los pasos. Te dará un <b>token</b>.</li>
+      <li>Pega el token aquí, abre tu bot nuevo en Telegram y mándale cualquier mensaje (p. ej. «hola»).</li>
+      <li>Pulsa «Detectar mi chat» y luego «Probar».</li>
+    </ol>
+    <div class="inline" style="margin-top:8px">
+      <div><label for="telegramToken">Token del bot</label><input id="telegramToken" type="text" placeholder="123456789:ABC..."></div>
+      <div><label for="telegramChatId">Chat ID</label><input id="telegramChatId" type="text"></div>
+      <button id="detectChat">Detectar mi chat</button>
+      <button id="testTelegram">Probar</button>
+    </div>
+    <div id="tgMsg" class="small" style="margin-top:6px"></div>
+  </section>
+
+  <datalist id="dlProvincias"></datalist>
+  <datalist id="dlSedes"></datalist>
+  <datalist id="dlTramites"></datalist>
+  <datalist id="dlPaises"></datalist>
+</main>
+<div class="saved" id="saved">Guardado ✓</div>
+
+<template id="tplPerson">
+  <div class="card person">
+    <div class="top"><h2 class="ptitle" style="margin:0"></h2><div><span class="chip status"></span>
+      <button class="ghost reset" hidden>Volver a pendiente</button><button class="ghost remove" title="Quitar">🗑</button></div></div>
+    <div class="row">
+      <div style="grid-column: span 2"><label>Nombre y apellidos (como en el documento)</label><input data-k="nombre" type="text"></div>
+    </div>
+    <div class="row">
+      <div><label>Tipo de documento</label><select data-k="tipoDoc"><option value="NIE">NIE</option><option value="PASAPORTE">Pasaporte</option><option value="DNI">DNI</option></select></div>
+      <div><label>Número de documento</label><input data-k="documento" type="text" placeholder="X1234567L"></div>
+      <div><label>País de nacionalidad</label><input data-k="pais" type="text" list="dlPaises"></div>
+    </div>
+    <div class="row">
+      <div><label>Año de nacimiento (si la web lo pide)</label><input data-k="anioNac" type="number" min="1900" max="2100"></div>
+      <div><label>Caducidad de la tarjeta (solo renovaciones)</label><input data-k="caducidad" type="date"></div>
+    </div>
+    <div class="row">
+      <div><label>Teléfono móvil</label><input data-k="telefono" type="tel" placeholder="600123456"></div>
+      <div><label>Email</label><input data-k="email" type="email"></div>
+    </div>
+    <div class="jus muted small"></div>
+  </div>
+</template>
+
+<script src="shared.js"></script>
+<script src="options.js"></script>
+</body>
+</html>

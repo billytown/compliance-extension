@@ -1,0 +1,36 @@
+{
+  "manifest_version": 3,
+  "name": "Cita Previa Extranjería – Asistente familiar",
+  "short_name": "Cita Previa",
+  "version": "1.0.0",
+  "description": "Vigila la cita previa de extranjería y, cuando hay huecos, rellena el formulario de cada persona en segundos. La confirmación final la haces tú.",
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "action": {
+    "default_title": "Cita Previa",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png"
+    }
+  },
+  "options_page": "options.html",
+  "background": {
+    "service_worker": "background.js"
+  },
+  "permissions": ["storage", "alarms", "notifications", "offscreen"],
+  "host_permissions": [
+    "https://icp.administracionelectronica.gob.es/*",
+    "https://api.telegram.org/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": ["https://icp.administracionelectronica.gob.es/*"],
+      "js": ["shared.js", "content.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}

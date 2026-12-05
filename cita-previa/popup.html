@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="ui.css">
+  <style>
+    body { width: 360px; padding: 12px; }
+    header { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+    header img { width: 28px; height: 28px; }
+    .status { border-radius: var(--radius); padding: 12px 14px; color: #fff; background: #555; margin-bottom: 10px; }
+    .status.searching { background: #2d5fa8; }
+    .status.alert { background: var(--red); }
+    .status.ok { background: var(--green); }
+    .status.paused { background: var(--amber); }
+    .status .big { font-size: 16px; font-weight: 700; }
+    .status .msg { margin-top: 4px; font-size: 13px; opacity: .95; }
+    .status .meta { margin-top: 6px; font-size: 12px; opacity: .85; font-variant-numeric: tabular-nums; }
+    .people { list-style: none; padding: 0; margin: 0; }
+    .people li { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+    .people li:last-child { border-bottom: 0; }
+    .people .jus { font-size: 11px; color: var(--muted); }
+    .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+    .actions .primary { flex: 1; }
+    .log { font-size: 12px; color: var(--muted); max-height: 130px; overflow: auto; margin: 0; padding: 0; list-style: none; }
+    .log li { padding: 2px 0; }
+    .cfg { font-size: 12px; color: var(--muted); }
+    .cfg b { color: var(--ink); font-weight: 600; }
+  </style>
+</head>
+<body>
+  <header><img src="icons/icon48.png" alt=""><h1>Cita Previa Extranjería</h1></header>
+
+  <div id="status" class="status"><div class="big" id="big">—</div><div class="msg" id="msg"></div><div class="meta" id="meta"></div></div>
+
+  <div class="actions">
+    <button id="start" class="primary">▶ Empezar a buscar</button>
+    <button id="stop" class="primary" hidden>■ Parar</button>
+    <button id="resume" hidden>Reanudar</button>
+    <button id="skip" hidden>Saltar persona</button>
+    <button id="silence" hidden>🔇</button>
+  </div>
+  <div id="error" class="err" hidden></div>
+
+  <div class="card">
+    <h2>Personas</h2>
+    <ul class="people" id="people"></ul>
+  </div>
+
+  <div class="card cfg" id="cfg"></div>
+
+  <div class="card">
+    <h2>Actividad</h2>
+    <ul class="log" id="log"></ul>
+  </div>
+
+  <div style="display:flex;justify-content:space-between">
+    <button id="opts">⚙ Opciones</button>
+    <button id="tab" class="ghost">Ir a la pestaña</button>
+  </div>
+  <script src="shared.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>
