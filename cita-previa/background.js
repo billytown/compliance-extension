@@ -43,8 +43,12 @@ let queue = Promise.resolve();
 function withStore(fn) {
   const run = queue.then(async () => {
     const store = await getAll();
+    const before = JSON.stringify(store.profiles);
     const result = await fn(store);
-    await chrome.storage.local.set({ state: store.state, profiles: store.profiles });
+    // Las fichas solo se reescriben si han cambiado aquí, para no pisar lo que
+    // se esté editando a la vez en Opciones.
+    const changed = JSON.stringify(store.profiles) !== before;
+    await chrome.storage.local.set(changed ? { state: store.state, profiles: store.profiles } : { state: store.state });
     return result;
   });
   queue = run.catch(() => {});

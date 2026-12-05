@@ -54,8 +54,44 @@ const step = (m) => console.log('•', m);
 // ---------------------------------------------------------------- configuración
 // Espera a que onInstalled haya escrito los valores por defecto (si no, los pisaría).
 await waitFor('instalación inicial', (x) => Array.isArray(x.profiles) && x.profiles.length === 3 && !!x.config);
+// ---------------------------------------------------------------- 0) Opciones guarda lo que se teclea
+step('Opciones: lo que se escribe en varios ratos (con guardados automáticos entre medias) se guarda entero');
+{
+  const o = await context.newPage();
+  await o.goto(`chrome-extension://${extId}/options.html`);
+  await o.waitForSelector('[data-k="nombre"]');
+  const pause = () => o.waitForTimeout(700); // deja que salte el guardado automático (400 ms)
+  await o.locator('[data-k="nombre"]').first().pressSequentially('Ana Prueba');
+  await pause();
+  await o.locator('[data-k="documento"]').first().pressSequentially('Z1234567R');
+  await pause();
+  await o.locator('[data-k="pais"]').first().pressSequentially('CHILE');
+  await pause();
+  await o.locator('[data-k="anioNac"]').first().fill('1981');
+  await o.locator('[data-k="telefono"]').first().fill('600000000');
+  await o.locator('[data-k="nombre"]').nth(1).pressSequentially('Hija Prueba');
+  await pause();
+  await o.locator('[data-k="documento"]').nth(1).pressSequentially('Y7777777B');
+  await o.fill('#tramite', 'TOMA DE HUELLAS');
+  await o.click('#startBtn'); // guarda lo último y arranca
+  const x = await waitFor('arranque desde Opciones', (y) => !!(y.state && y.state.running));
+  assert.equal(x.profiles[0].nombre, 'Ana Prueba');
+  assert.equal(x.profiles[0].documento, 'Z1234567R');
+  assert.equal(x.profiles[0].pais, 'CHILE');
+  assert.equal(x.profiles[0].anioNac, '1981');
+  assert.equal(x.profiles[0].telefono, '600000000');
+  assert.equal(x.profiles[1].nombre, 'Hija Prueba');
+  assert.equal(x.profiles[1].documento, 'Y7777777B');
+  assert.equal(x.config.tramite, 'TOMA DE HUELLAS');
+  await sw.evaluate(() => stop('fin de la prueba de Opciones'));
+  for (const pg of context.pages()) if (pg.url().includes('icp.administracionelectronica')) await pg.close();
+  await o.close();
+  step('OK · todo guardado');
+}
+
 await sw.evaluate(async () => {
   await chrome.storage.local.set({
+    state: {},
     config: { ...CP.DEFAULT_CONFIG, tramite: 'toma de huellas', intervalSec: 45 },
     profiles: [
       { ...CP.emptyProfile(0), nombre: 'María Pérez Gómez', documento: 'y-1234567-z', pais: 'Venezuela', telefono: '+34 600 111 222', email: 'maria@example.com' },

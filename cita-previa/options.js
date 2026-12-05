@@ -51,20 +51,18 @@ async function save() {
   // No pisar el estado (reservada/justificante) que haya escrito el asistente mientras tanto.
   const cur = (await chrome.storage.local.get('profiles')).profiles || [];
   const byId = Object.fromEntries(cur.map((p) => [p.id, p]));
-  const merged = profiles.map((p) => {
+  // Importante: modificar las MISMAS fichas (no copias). Los campos del formulario
+  // escriben en estos objetos; si se sustituyen, lo que se teclee después se pierde.
+  for (const p of profiles) {
     const live = byId[p.id];
-    if (!live) return p;
-    const out = { ...p };
-    STATUS_FIELDS.forEach((k) => { out[k] = live[k]; });
-    return out;
-  });
+    if (live) STATUS_FIELDS.forEach((k) => { p[k] = live[k]; });
+  }
   const cfg = { ...config };
   CFG_FIELDS.forEach((k) => { cfg[k] = $(k).value.trim(); });
   cfg.intervalSec = Math.max(CP.MIN_INTERVAL_SEC, parseInt(cfg.intervalSec, 10) || CP.DEFAULT_CONFIG.intervalSec);
   cfg.autoSelectSlot = $('autoSelectSlot').checked;
   config = cfg;
-  profiles = merged;
-  await chrome.storage.local.set({ config: cfg, profiles: merged });
+  await chrome.storage.local.set({ config: cfg, profiles });
   flashSaved();
 }
 
