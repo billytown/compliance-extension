@@ -12,8 +12,14 @@ const DEFAULT_TRAMITES = [
   'CARTA DE INVITACION',
   'ASILO',
 ];
-const DEFAULT_PAISES = ['VENEZUELA', 'COLOMBIA', 'PERU', 'ECUADOR', 'HONDURAS', 'ARGENTINA', 'MARRUECOS', 'UCRANIA',
-  'BOLIVIA', 'PARAGUAY', 'REPUBLICA DOMINICANA', 'CUBA', 'NICARAGUA', 'BRASIL', 'MEXICO', 'CHINA', 'RUSIA', 'ESTADOS UNIDOS'];
+// Solo son sugerencias: la lista exacta de la web oficial se carga sola la primera vez
+// que el asistente pasa por el formulario de datos. Cualquier país escrito a mano vale.
+const DEFAULT_PAISES = [
+  'ARGENTINA', 'BOLIVIA', 'BRASIL', 'CHILE', 'COLOMBIA', 'COSTA RICA', 'CUBA', 'ECUADOR', 'EL SALVADOR',
+  'ESTADOS UNIDOS DE AMERICA', 'GUATEMALA', 'HONDURAS', 'MEXICO', 'NICARAGUA', 'PANAMA', 'PARAGUAY', 'PERU',
+  'REPUBLICA DOMINICANA', 'URUGUAY', 'VENEZUELA', 'MARRUECOS', 'ARGELIA', 'SENEGAL', 'NIGERIA', 'UCRANIA',
+  'RUSIA', 'GEORGIA', 'CHINA', 'INDIA', 'PAKISTAN', 'BANGLADESH', 'FILIPINAS', 'REINO UNIDO',
+];
 
 let profiles = [];
 let config = {};
@@ -163,5 +169,40 @@ chrome.storage.onChanged.addListener((changes) => {
   }
   if (changes.catalog) fillCatalog(changes.catalog.newValue || {});
 });
+
+// ---------------------------------------------------------------- barra de abajo: empezar / parar
+function renderBar(st) {
+  st = st || {};
+  let title = 'Parado';
+  let msg = 'Rellena los datos y pulsa «Empezar a buscar».';
+  if (st.running && st.paused) { title = '⏸ En pausa: necesito tu ayuda'; msg = st.pauseReason; }
+  else if (st.running && st.stage === 'SEARCHING') { title = `🔎 Buscando citas… (comprobaciones: ${st.checks || 0})`; msg = st.message || 'Deja abierta la pestaña de la web oficial.'; }
+  else if (st.running) { title = '🔔 ¡HAY CITAS! Ve a la pestaña de la web oficial'; msg = st.message || ''; }
+  else if (st.stage === 'FINISHED') { title = '✅ ¡Todas las citas reservadas!'; msg = st.message || ''; }
+  else if (st.message) msg = st.message;
+  $('barTitle').textContent = title;
+  $('barMsg').textContent = msg;
+  $('barMsg').className = 'muted';
+  $('startBtn').hidden = !!st.running;
+  $('stopBtn').hidden = !st.running;
+  $('resumeBtn').hidden = !(st.running && st.paused);
+}
+
+function barError(text) {
+  $('barTitle').textContent = '⚠️ No puedo empezar todavía';
+  $('barMsg').textContent = text;
+  $('barMsg').className = 'err';
+}
+
+$('startBtn').onclick = async () => {
+  clearTimeout(saveTimer);
+  await save(); // usar lo último que hayas escrito
+  const r = await chrome.runtime.sendMessage({ type: 'START' });
+  if (r && !r.ok) barError(r.error);
+};
+$('stopBtn').onclick = () => chrome.runtime.sendMessage({ type: 'STOP' });
+$('resumeBtn').onclick = () => chrome.runtime.sendMessage({ type: 'RESUME' });
+chrome.storage.onChanged.addListener((changes) => { if (changes.state) renderBar(changes.state.newValue); });
+chrome.storage.local.get('state').then((d) => renderBar(d.state));
 
 load();

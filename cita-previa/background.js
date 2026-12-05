@@ -185,9 +185,9 @@ function ctxFor(store) {
 
 async function start() {
   const { config, profiles } = await getAll();
-  if (!CP.norm(config.tramite)) return { ok: false, error: 'Falta elegir el trámite en Opciones.' };
+  if (!CP.norm(config.tramite)) return { ok: false, error: 'Falta el trámite: escríbelo en «2 · Qué cita buscar» (Opciones), p. ej. TOMA DE HUELLAS.' };
   const idx = nextPendingIdx(profiles);
-  if (idx < 0) return { ok: false, error: 'No hay ninguna persona pendiente con nombre y documento. Revisa Opciones.' };
+  if (idx < 0) return { ok: false, error: 'Falta al menos una persona con nombre y número de documento (Opciones, sección 1).' };
 
   await chrome.alarms.clear(RECHECK_ALARM);
   const tab = await chrome.tabs.create({ url: 'about:blank', active: true });

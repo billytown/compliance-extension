@@ -75,7 +75,7 @@ ${script}
         <label>N.I.E.</label><input type="text" id="txtIdCitado" maxlength="9">
         <label>Nombre y apellidos</label><input type="text" id="txtDesCitado">
         <label>País de nacionalidad</label>
-        <select id="txtPaisNac"><option value="">Seleccionar</option><option value="248">VENEZUELA</option><option value="239">COLOMBIA</option><option value="263">MARRUECOS</option></select>
+        <select id="txtPaisNac"><option value="">Seleccionar</option><option value="248">VENEZUELA</option><option value="239">COLOMBIA</option><option value="263">MARRUECOS</option><option value="206">CHILE</option></select>
         <input type="button" id="btnEnviar" value="Aceptar" onclick="send()">
         <input type="button" id="btnSalir" value="Salir" onclick="location.href='/icpplus/index.html'">`,
         `function send() {

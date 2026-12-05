@@ -59,7 +59,7 @@ await sw.evaluate(async () => {
     config: { ...CP.DEFAULT_CONFIG, tramite: 'toma de huellas', intervalSec: 45 },
     profiles: [
       { ...CP.emptyProfile(0), nombre: 'María Pérez Gómez', documento: 'y-1234567-z', pais: 'Venezuela', telefono: '+34 600 111 222', email: 'maria@example.com' },
-      { ...CP.emptyProfile(1), nombre: 'Lucía Pérez', documento: 'Y7654321A', pais: 'venezuela' },
+      { ...CP.emptyProfile(1), nombre: 'Lucía Pérez', documento: 'Y7654321A', pais: 'Chile' }, // escrito a mano
       { ...CP.emptyProfile(2), nombre: 'Sofía Pérez', documento: 'Y12', pais: 'VENEZUELA' }, // NIE mal escrito a propósito
     ],
   });
@@ -67,8 +67,12 @@ await sw.evaluate(async () => {
 
 // ---------------------------------------------------------------- 1) sin citas
 step('Empieza: debe recorrer provincia → oficina/trámite → info → datos → solicitar → "no hay citas"');
-const r = await sw.evaluate(() => start());
-assert.equal(r.ok, true, JSON.stringify(r));
+// Se empieza desde el botón de la barra de Opciones, como lo hará la usuaria.
+const opts = await context.newPage();
+await opts.goto(`chrome-extension://${extId}/options.html`);
+await opts.waitForSelector('[data-k="documento"]');
+await opts.click('#startBtn');
+await waitFor('arrancado', (x) => !!(x.state && x.state.running));
 let s = await waitFor('primera comprobación sin citas', (x) => x.state.checks >= 1);
 assert.equal(s.state.stage, 'SEARCHING');
 assert.ok(s.state.nextCheckAt > Date.now() + 40000, 'la siguiente comprobación se programa a ~45 s');
@@ -115,6 +119,7 @@ assert.equal(s.profiles[0].justificante, 'JUS0000001');
 s = await waitFor('persona 2 en confirmar', (x) => x.state.stage === 'CONFIRMING' && x.state.profileIdx === 1);
 const lastData = site.requests.filter((q) => q.path === '/icpplustiem/acValidarEntrada').at(-1);
 assert.equal(lastData.params.doc, 'Y7654321A');
+assert.equal(lastData.params.pais, '206', 'CHILE escrito a mano encaja con la lista de la web');
 assert.equal(site.requests.filter((q) => q.path === '/icpplustiem/acOfertarCita').at(-1).params.tel, '600111222', 'usa el teléfono de la persona 1');
 const p2 = context.pages().filter((pg) => pg.url().includes('acVerificarCita')).at(-1);
 await p2.click('#btnConfirmar');
@@ -164,6 +169,7 @@ if (SHOTS) {
   await ui.setViewportSize({ width: 900, height: 1400 });
   await ui.goto(`chrome-extension://${extId}/options.html`);
   await ui.waitForTimeout(500);
+  assert.equal(await ui.isVisible('#startBtn'), true, 'botón Empezar visible en Opciones');
   await ui.screenshot({ path: path.join(SHOTS, '4-opciones.png'), fullPage: true });
   await ui.setViewportSize({ width: 384, height: 760 });
   await ui.goto(`chrome-extension://${extId}/popup.html`);

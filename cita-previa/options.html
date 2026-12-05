@@ -11,8 +11,15 @@
     header img { width: 40px; height: 40px; }
     .person { border-left: 4px solid var(--red); }
     .person .top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
-    .saved { position: fixed; bottom: 16px; right: 16px; background: var(--green); color: #fff; padding: 8px 14px; border-radius: 8px; opacity: 0; transition: opacity .3s; }
+    .bar { position: fixed; left: 0; right: 0; bottom: 0; background: #fff; border-top: 1px solid var(--line);
+           box-shadow: 0 -4px 16px rgba(0,0,0,.08); padding: 10px 16px; z-index: 10; }
+    .bar .in { max-width: 860px; margin: 0 auto; display: flex; align-items: center; gap: 12px; }
+    .bar .st { flex: 1; font-size: 13px; }
+    .bar .st b { display: block; font-size: 14px; }
+    .bar .primary { font-size: 15px; padding: 10px 20px; }
+    .saved { color: var(--green); font-size: 12px; opacity: 0; transition: opacity .3s; }
     .saved.show { opacity: 1; }
+    body { padding-bottom: 110px; }
     .check { display: flex; gap: 8px; align-items: flex-start; font-size: 14px; color: var(--ink); }
     .check input { margin-top: 3px; }
     .inline { display: flex; gap: 8px; align-items: flex-end; flex-wrap: wrap; }
@@ -93,7 +100,13 @@
   <datalist id="dlTramites"></datalist>
   <datalist id="dlPaises"></datalist>
 </main>
-<div class="saved" id="saved">Guardado ✓</div>
+<div class="bar"><div class="in">
+  <div class="st"><b id="barTitle">Parado</b><span id="barMsg" class="muted">Rellena los datos y pulsa «Empezar a buscar».</span></div>
+  <span class="saved" id="saved">Guardado ✓</span>
+  <button id="resumeBtn" hidden>Reanudar</button>
+  <button id="startBtn" class="primary">▶ Empezar a buscar</button>
+  <button id="stopBtn" class="primary" hidden>■ Parar</button>
+</div></div>
 
 <template id="tplPerson">
   <div class="card person">
@@ -105,7 +118,7 @@
     <div class="row">
       <div><label>Tipo de documento</label><select data-k="tipoDoc"><option value="NIE">NIE</option><option value="PASAPORTE">Pasaporte</option><option value="DNI">DNI</option></select></div>
       <div><label>Número de documento</label><input data-k="documento" type="text" placeholder="X1234567L"></div>
-      <div><label>País de nacionalidad</label><input data-k="pais" type="text" list="dlPaises"></div>
+      <div><label>País de nacionalidad (si no sale en la lista, escríbelo)</label><input data-k="pais" type="text" list="dlPaises" placeholder="p. ej. CHILE"></div>
     </div>
     <div class="row">
       <div><label>Año de nacimiento (si la web lo pide)</label><input data-k="anioNac" type="number" min="1900" max="2100"></div>
