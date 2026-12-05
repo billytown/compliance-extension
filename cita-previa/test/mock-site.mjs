@@ -135,7 +135,7 @@ ${script}
 
   site.handle = async (route) => {
     const url = new URL(route.request().url());
-    site.requests.push({ path: url.pathname, params: Object.fromEntries(url.searchParams) });
+    site.requests.push({ path: url.pathname, params: Object.fromEntries(url.searchParams), t: Date.now() });
     if (site.blocked) {
       // Página del cortafuegos de la web real cuando rechaza una petición.
       return route.fulfill({

@@ -16,6 +16,7 @@ function render() {
   let cls = '';
   let big = 'Parado';
   if (st.running && st.paused) { cls = 'paused'; big = '⏸ En pausa: necesito tu ayuda'; }
+  else if (st.running && st.stage === 'SEARCHING' && st.mode === 'auto') { cls = 'searching'; big = '🔎 Buscando citas sola…'; }
   else if (st.running && st.stage === 'SEARCHING') { cls = 'searching'; big = '🟢 En marcha: pulsa Enter en la web'; }
   else if (st.running && st.stage === 'BOOKING') { cls = 'alert'; big = '🔔 ¡HAY CITAS! Sigue pulsando Enter'; }
   else if (st.running && st.stage === 'CONFIRMING') { cls = 'alert'; big = '👉 Pulsa CONFIRMAR en la web'; }
@@ -23,7 +24,11 @@ function render() {
   box.className = 'status ' + cls;
   $('big').textContent = big;
   $('msg').textContent = st.paused ? st.pauseReason : st.message || 'Configura las personas y el trámite en Opciones y pulsa Empezar.';
-  $('meta').textContent = st.running && st.checks ? `Intentos sin citas: ${st.checks} · último: ${fmtTime(st.lastCheckAt)}` : '';
+  const left = st.nextCheckAt && st.nextCheckAt > Date.now() ? Math.ceil((st.nextCheckAt - Date.now()) / 1000) : null;
+  $('meta').textContent = st.running && st.checks
+    ? `Comprobaciones: ${st.checks} · última: ${fmtTime(st.lastCheckAt)}${left != null && !st.paused ? ` · próxima en ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` : ''}`
+    : '';
+  $('silence').hidden = !(st.running && st.mode === 'auto' && (st.stage === 'BOOKING' || st.stage === 'CONFIRMING'));
 
   $('start').hidden = !!st.running;
   $('stop').hidden = !st.running;
@@ -66,6 +71,7 @@ function render() {
   add('Provincia', cfg.provincia);
   add('Oficina', cfg.oficina || 'Cualquier oficina');
   add('Trámite', cfg.tramite || '⚠️ sin elegir');
+  add('Modo', cfg.mode === 'auto' ? `automático, cada ${Math.max(CP.MIN_INTERVAL_MIN, cfg.intervalMin)} min` : 'asistido (tú pulsas Enter)');
 
   const log = $('log');
   log.innerHTML = '';
@@ -89,6 +95,7 @@ $('start').onclick = async () => {
 $('stop').onclick = () => send({ type: 'STOP' });
 $('resume').onclick = () => send({ type: 'RESUME' });
 $('skip').onclick = () => { if (confirm('¿Saltar a la siguiente persona?')) send({ type: 'SKIP' }); };
+$('silence').onclick = () => send({ type: 'STOP_SOUND' });
 $('opts').onclick = () => chrome.runtime.openOptionsPage();
 $('tab').onclick = async () => {
   const { state } = await chrome.storage.local.get('state');
@@ -99,4 +106,5 @@ $('tab').onclick = async () => {
 };
 
 chrome.storage.onChanged.addListener(load);
+setInterval(render, 1000);
 load();

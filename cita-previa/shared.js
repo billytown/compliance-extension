@@ -14,7 +14,16 @@ var CP = (function () {
     tramite: '', // texto (o parte) del trámite tal y como sale en la web
     autoSelectSlot: true, // marcar la primera hora libre
     motivo: '',
+    mode: 'asistido', // asistido | auto
+    intervalMin: 5, // modo automático: minutos entre vueltas
+    telegramToken: '',
+    telegramChatId: '',
   };
+
+  // Modo automático: como mínimo 3 minutos entre vueltas y unos segundos entre
+  // pantallas, para no cargar la web oficial.
+  const MIN_INTERVAL_MIN = 3;
+  const AUTO_STEP_MS = 3000;
 
   function emptyProfile(i) {
     return {
@@ -61,6 +70,8 @@ var CP = (function () {
   return {
     OFFICIAL_HOST,
     DEFAULT_CONFIG,
+    MIN_INTERVAL_MIN,
+    AUTO_STEP_MS,
     emptyProfile,
     norm,
     cleanDoc,

@@ -2,8 +2,8 @@
   "manifest_version": 3,
   "name": "Cita Previa Extranjería – Asistente familiar",
   "short_name": "Cita Previa",
-  "version": "2.0.0",
-  "description": "Rellena al instante la cita previa de extranjería para cada persona de la familia. Tú pulsas Enter en cada pantalla y confirmas al final.",
+  "version": "2.1.0",
+  "description": "Cita previa de extranjería para toda la familia: modo asistido (tú pulsas Enter) o automático (una vuelta cada pocos minutos). Rellena los datos al instante; CONFIRMAR lo pulsas tú.",
   "icons": {
     "16": "icons/icon16.png",
     "48": "icons/icon48.png",
@@ -23,10 +23,13 @@
   },
   "permissions": [
     "storage",
-    "notifications"
+    "alarms",
+    "notifications",
+    "offscreen"
   ],
   "host_permissions": [
-    "https://icp.administracionelectronica.gob.es/*"
+    "https://icp.administracionelectronica.gob.es/*",
+    "https://api.telegram.org/*"
   ],
   "content_scripts": [
     {

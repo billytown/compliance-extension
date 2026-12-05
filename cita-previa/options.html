@@ -63,18 +63,44 @@
   </section>
 
   <section class="card">
-    <h2>3 · Cómo se usa</h2>
-    <ol class="steps">
-      <li>Cuando quieras pedir la cita (por ejemplo, cuando te avise una web de alertas), pulsa <b>«Empezar»</b> aquí abajo o en el icono de la extensión.</li>
-      <li>Se abre la web oficial. En cada pantalla el asistente lo rellena todo al instante y marca en rojo el botón siguiente:
-        <b>solo tienes que pulsar Enter</b>.</li>
-      <li>Si hay citas, al final verás oficina, día y hora. Pulsa <b>CONFIRMAR</b> con el ratón. Después empieza sola la siguiente persona.</li>
-    </ol>
+    <h2>3 · Cómo buscar</h2>
+    <label class="check"><input type="radio" name="mode" value="asistido">
+      <span><b>Asistido</b>: tú pulsas Enter en cada pantalla y el asistente lo rellena todo al instante.
+        Úsalo cuando te avise una web de alertas.</span></label>
+    <label class="check" style="margin-top:8px"><input type="radio" name="mode" value="auto">
+      <span><b>Automático</b>: el asistente da una vuelta completa él solo cada pocos minutos, a una pantalla cada 3 segundos.
+        Cuando encuentra citas, rellena todo, suena una alarma y te deja en <b>CONFIRMAR</b>.</span></label>
+    <div class="row" style="margin-top:10px">
+      <div><label for="intervalMin">Modo automático: minutos entre vueltas</label>
+        <select id="intervalMin"><option value="3">3 minutos</option><option value="5">5 minutos</option>
+          <option value="10">10 minutos</option><option value="15">15 minutos</option><option value="30">30 minutos</option></select></div>
+    </div>
+    <p class="muted small">Si la web oficial muestra «The requested URL was rejected», la búsqueda automática <b>se para</b> y te avisa:
+      no insiste, porque si no la web puede bloquear tu conexión durante horas. Espera al menos 1 hora y vuelve a empezar con más minutos entre vueltas.</p>
     <label class="check" style="margin-top:12px"><input id="autoSelectSlot" type="checkbox">
-      <span>Marcar automáticamente la primera hora libre (lo más rápido).</span></label>
-    <p class="muted small">El asistente no navega solo: la web oficial bloquea la navegación automática
-      («The requested URL was rejected») y, si se insiste, puede bloquear tu conexión durante horas.
-      Si te sale ese aviso, espera 30–60 minutos antes de volver a intentarlo.</p>
+      <span>Marcar automáticamente la primera hora libre (lo más rápido). El botón final <b>CONFIRMAR</b> siempre lo pulsas tú.</span></label>
+  </section>
+
+  <section class="card">
+    <h2>4 · Avisos</h2>
+    <p class="muted small" style="margin-top:-4px">Solo en modo automático. Cuando haya citas sonará una alarma, saldrá una notificación y la pestaña se pondrá delante. Deja el ordenador encendido y con sonido.</p>
+    <div class="inline" style="margin-bottom:12px">
+      <button id="testAlarm">🔊 Probar alarma</button>
+      <button id="testNotify">🔔 Probar notificación</button>
+    </div>
+    <h2 style="margin-top:16px">Aviso al móvil por Telegram (opcional)</h2>
+    <ol class="steps small muted">
+      <li>En Telegram, habla con <b>@BotFather</b>, envía <code>/newbot</code> y sigue los pasos. Te dará un <b>token</b>.</li>
+      <li>Pega el token aquí, abre tu bot nuevo en Telegram y mándale cualquier mensaje (p. ej. «hola»).</li>
+      <li>Pulsa «Detectar mi chat» y luego «Probar».</li>
+    </ol>
+    <div class="inline" style="margin-top:8px">
+      <div><label for="telegramToken">Token del bot</label><input id="telegramToken" type="text" placeholder="123456789:ABC..."></div>
+      <div><label for="telegramChatId">Chat ID</label><input id="telegramChatId" type="text"></div>
+      <button id="detectChat">Detectar mi chat</button>
+      <button id="testTelegram">Probar</button>
+    </div>
+    <div id="tgMsg" class="small" style="margin-top:6px"></div>
   </section>
 
   <datalist id="dlProvincias"></datalist>

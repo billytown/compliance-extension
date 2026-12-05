@@ -6,23 +6,26 @@ Página oficial del procedimiento:
 que es la página donde empieza la extensión.
 
 La extensión **rellena al instante** cada pantalla de la cita previa con los datos de la persona
-que toca (provincia, oficina, trámite, NIE, nombre, país, teléfono, email, primera hora libre) y
-**marca en rojo el botón siguiente con el foco puesto**: solo tienes que pulsar **Enter**. Está
-pensada para una familia: reserva una cita detrás de otra, una por persona.
+que toca (provincia, oficina, trámite, NIE, nombre, país, teléfono, email, primera hora libre).
+Está pensada para una familia: reserva una cita detrás de otra, una por persona. El botón final
+**CONFIRMAR** lo pulsas siempre tú.
 
-## Por qué no navega sola
+## Dos modos (se eligen en Opciones → «3 · Cómo buscar»)
 
-La web oficial tiene un cortafuegos que rechaza la navegación automática. Muestra este aviso:
+- **Asistido**: no pulsa nada. Marca en rojo el botón siguiente con el foco puesto y tú pulsas
+  **Enter**. Unos 15 segundos hasta CONFIRMAR. Úsalo cuando te avise una web de alertas
+  (por ejemplo buscacita.es).
+- **Automático**: da una vuelta completa él solo cada pocos minutos (3, 5, 10, 15 o 30; por
+  defecto 5), a una pantalla cada 3 segundos. Cuando encuentra citas, rellena todo, suena una
+  alarma (y te avisa por Telegram si lo configuras) y te deja en CONFIRMAR.
+
+La web oficial tiene un cortafuegos que a veces responde:
 
 > The requested URL was rejected. Please consult with your administrator.
 
-Si se insiste, puede bloquear tu conexión durante horas y entonces tampoco podrías pedir la cita a
-mano. Por eso el asistente **no pulsa ningún botón por ti** y no intenta esquivar ese bloqueo. Lo
-que ahorra tiempo de verdad es no tener que escribir nada: con el asistente pasas por todas las
-pantallas en unos 15 segundos pulsando Enter.
-
-Para saber **cuándo** hay citas, usa una web de avisos (por ejemplo buscacita.es). Cuando te avise,
-pulsa «Empezar».
+Si eso pasa en modo automático, **la búsqueda se para y te avisa; no insiste**. Si se insiste, la
+web puede bloquear tu conexión durante horas y entonces tampoco podrías pedir la cita a mano.
+Espera al menos 1 hora y vuelve a empezar con más minutos entre vueltas, o usa el modo asistido.
 
 ## Instalación
 
@@ -47,9 +50,10 @@ y pulsa ↻ en la tarjeta de la extensión en `chrome://extensions`. Tus datos s
 ## Uso
 
 1. Pulsa **«▶ Empezar»** (abajo en Opciones o en el icono de la extensión).
-2. En cada pantalla de la web oficial, pulsa **Enter** (o el botón marcado en rojo).
-3. Si no hay citas, el recuadro te ofrece **«Volver a intentar»**. No lo pulses sin parar:
-   espera a un aviso o deja pasar un rato.
+2. Modo asistido: en cada pantalla de la web oficial pulsa **Enter** (o el botón marcado en rojo).
+   Si no hay citas, el recuadro te ofrece **«Volver a intentar»**; no lo pulses sin parar.
+3. Modo automático: deja la pestaña abierta y el ordenador encendido, con sonido y sin que entre
+   en reposo. El recuadro muestra cuándo será la próxima comprobación.
 4. Si hay citas, al final verás oficina, día y hora. Revísalos y pulsa **CONFIRMAR con el ratón**
    (Enter ahí no confirma, para evitar errores). Si te piden código SMS, escríbelo antes.
 5. La pestaña con el justificante se queda abierta (también llega por email) y se abre otra para
@@ -61,7 +65,8 @@ Corrígelo en Opciones y pulsa **Reanudar**.
 ## Privacidad
 
 Tus datos se guardan solo en tu ordenador (almacenamiento local de Chrome) y solo se escriben en la
-web oficial. La extensión no envía nada a ningún otro sitio.
+web oficial. Si configuras Telegram, a Telegram solo se envía el nombre de pila y el número de
+justificante.
 
 Las citas de extranjería son **gratuitas**. No pagues nunca a nadie por una.
 
@@ -72,5 +77,6 @@ node test/e2e.mjs   # necesita el paquete playwright con Chromium
 ```
 
 La prueba recorre una copia simulada de la web oficial (`test/mock-site.mjs`): comprueba que el
-asistente rellena cada pantalla, que no avanza solo, que la pantalla final no se confirma con
-Enter, la pausa ante datos rechazados y el aviso del cortafuegos.
+asistente rellena cada pantalla; en modo asistido, que no avanza solo y que la pantalla final no
+se confirma con Enter; en modo automático, la pausa de 3 s entre pantallas, la siguiente vuelta a
+los 5 minutos y que se para ante el cortafuegos; y la pausa ante datos rechazados.

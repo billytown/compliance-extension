@@ -248,6 +248,63 @@ s = await waitFor('config guardada', (x) => /RECOGIDA DE TARJETA/.test(x.config.
 assert.match(s.config.oficina, /CASA CAMPO/);
 step(`OK · oficina="${s.config.oficina}" trámite="${s.config.tramite}"`);
 
+// ---------------------------------------------------------------- 8) modo automático
+step('Modo automático: una vuelta sola, a una pantalla cada 3 s, y la siguiente a los 5 min');
+site.available = false;
+await sw.evaluate(async () => {
+  const { profiles, config } = await chrome.storage.local.get(['profiles', 'config']);
+  profiles[0].status = 'pending';
+  await chrome.storage.local.set({ profiles, config: { ...config, mode: 'auto', intervalMin: 5, tramite: 'toma de huellas', oficina: '' } });
+});
+const reqStart = site.requests.length;
+let ra = await sw.evaluate(() => start());
+assert.equal(ra.ok, true, JSON.stringify(ra));
+s = await waitFor('primera vuelta automática sin citas', (x) => x.state.checks >= 1 && x.state.mode === 'auto', 60000);
+const cycle = site.requests.slice(reqStart);
+for (const path of ['/icpplustiem/acInfo', '/icpplustiem/acEntrada', '/icpplustiem/acValidarEntrada', '/icpplustiem/acCitar']) {
+  const i = cycle.findIndex((q) => q.path === path);
+  assert.ok(i > 0, 'ha pasado por ' + path);
+  const gap = cycle[i].t - cycle[i - 1].t;
+  assert.ok(gap >= 2500, `pausa antes de ${path}: ${gap} ms (mínimo ~3 s)`);
+}
+const wait = s.state.nextCheckAt - Date.now();
+assert.ok(wait > 4.5 * 60000 && wait <= 5 * 60000, `siguiente vuelta en ~5 min (${Math.round(wait / 1000)} s)`);
+assert.ok(await sw.evaluate(async () => !!(await chrome.alarms.get('recheck'))), 'alarma programada');
+step(`OK · ${s.state.message}`);
+
+step('Modo automático: aparecen citas → llega solo hasta Confirmar y no confirma');
+site.available = true;
+await sw.evaluate(() => self.__test.onRecheck());
+s = await waitFor('confirmar (automático)', (x) => x.state.stage === 'CONFIRMING', 60000);
+const pa = await tabPage('acVerificarCita');
+await pa.waitForSelector('#btnConfirmar.cp-highlight');
+assert.equal(await pa.isChecked('#chkTotal'), true);
+const nBookings = site.bookings.length;
+await sleep(4000);
+assert.equal(site.bookings.length, nBookings, 'no confirma sola');
+await pa.click('#btnConfirmar');
+s = await waitFor('reservada (automático)', (x) => x.profiles[0].status === 'booked' && x.state.stage === 'FINISHED');
+step('OK · reservada tras el clic en Confirmar');
+
+step('Modo automático: si la web bloquea, se para y no programa más vueltas');
+await sw.evaluate(async () => {
+  const { profiles } = await chrome.storage.local.get('profiles');
+  profiles[1].status = 'pending';
+  await chrome.storage.local.set({ profiles });
+});
+site.blocked = true;
+ra = await sw.evaluate(() => start());
+assert.equal(ra.ok, true);
+s = await waitFor('parada por bloqueo', (x) => !x.state.running && /bloqueado/.test(x.state.message), 30000);
+assert.equal(await sw.evaluate(async () => !!(await chrome.alarms.get('recheck'))), false, 'sin más vueltas programadas');
+const pblk = await tabPage('/icpplus/index.html');
+await panel(pblk).getByText('La búsqueda automática se ha parado', { exact: false }).waitFor();
+const nReq = site.requests.length;
+await sleep(5000);
+assert.equal(site.requests.length, nReq, 'no reintenta');
+site.blocked = false;
+step(`OK · ${s.state.message}`);
+
 // ---------------------------------------------------------------- capturas del popup y opciones
 if (SHOTS) {
   const ui = await context.newPage();

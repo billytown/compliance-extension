@@ -1,8 +1,9 @@
 /* Content script: se ejecuta solo en icp.administracionelectronica.gob.es.
- * Reconoce en qué pantalla de la cita previa estás, la rellena con los datos
- * de la persona que toca y marca el botón siguiente (con el foco puesto, así
- * basta con pulsar Enter). No pulsa ningún botón por ti: la web oficial
- * rechaza la navegación automática y el asistente lo respeta. */
+ * Reconoce en qué pantalla de la cita previa estás y la rellena con los datos
+ * de la persona que toca.
+ *  - Modo asistido: marca el botón siguiente y le da el foco (basta con Enter).
+ *  - Modo automático: lo pulsa él, tras una pausa fija de unos segundos.
+ * El botón final CONFIRMAR nunca lo pulsa: eso lo haces tú. */
 (function () {
   if (window.__citaPreviaAsistente) return;
   window.__citaPreviaAsistente = true;
@@ -87,9 +88,18 @@
     if (el && !el.checked) el.click();
   }
 
-  // Marca el botón siguiente y le da el foco: la persona pulsa Enter (o hace clic).
-  function next(el) {
+  // Asistido: marca el botón siguiente y le da el foco (la persona pulsa Enter).
+  // Automático: lo pulsa tras una pausa fija, para no ir más rápido que una persona.
+  let autoMode = false;
+  async function next(el) {
     if (!el || unloading) return false;
+    if (autoMode) {
+      highlight(el);
+      await sleep(CP.AUTO_STEP_MS);
+      if (unloading) return false;
+      el.click();
+      return true;
+    }
     highlight(el);
     try { el.focus({ preventScroll: true }); } catch (e) { /* nada */ }
     const label = ((el.value || el.textContent || '') + '').trim();
@@ -292,7 +302,7 @@
           return;
         }
         radios[0].click();
-        await sleep(150);
+        if (!autoMode) radios[0].scrollIntoView({ block: 'center' });
         return next($('#btnSiguiente') || buttonByText(/^siguiente/i));
       }
 
@@ -347,13 +357,27 @@
         <div class="body">
           <div class="who"></div>
           <div class="msg"></div>
+          <div class="cd" style="color:#666;margin-bottom:6px;font-variant-numeric:tabular-nums"></div>
           <div class="btns"></div>
         </div>
       </div>`;
     root.querySelector('.x').addEventListener('click', () => { host.style.display = 'none'; });
     document.documentElement.appendChild(host);
     panel = { host, root };
+    setInterval(updateCountdown, 1000);
     return panel;
+  }
+
+  function updateCountdown() {
+    if (!panel || !panelCtx) return;
+    const el = panel.root.querySelector('.cd');
+    if (!el) return;
+    if (panelCtx.mode === 'auto' && panelCtx.nextCheckAt > Date.now() && !panelCtx.paused) {
+      const s = Math.ceil((panelCtx.nextCheckAt - Date.now()) / 1000);
+      el.textContent = `Próxima comprobación en ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} · comprobaciones: ${panelCtx.checks}`;
+    } else {
+      el.textContent = '';
+    }
   }
 
   let hint = '';
@@ -386,25 +410,30 @@
     head.className = 'head ' + (ctx.paused ? 'wait' : ctx.stage === 'SEARCHING' ? '' : 'alert');
     root.querySelector('.title').textContent = ctx.paused
       ? 'Asistente · en pausa'
-      : ctx.stage === 'SEARCHING' ? 'Asistente · pide cita' : '¡HAY CITAS! Sigue así';
+      : ctx.stage === 'SEARCHING' ? (ctx.mode === 'auto' ? 'Asistente · buscando solo' : 'Asistente · pide cita') : '¡HAY CITAS! Sigue así';
 
-    if (page === 'NO_CITAS' || page === 'EXPIRED') {
+    if (ctx.mode === 'auto' && ctx.stage !== 'SEARCHING' && !ctx.paused) {
+      btns.appendChild(button('Silenciar alarma', () => send({ type: 'STOP_SOUND' })));
+    }
+    if (ctx.mode !== 'auto' && (page === 'NO_CITAS' || page === 'EXPIRED')) {
       btns.appendChild(button('Volver a intentar', () => { location.href = ctx.config.startUrl; }, true));
     }
     if (ctx.paused) btns.appendChild(button('Reanudar', async () => { await send({ type: 'RESUME' }); run(); }, true));
     btns.appendChild(button('Saltar persona', () => send({ type: 'SKIP' })));
     btns.appendChild(button('Parar', async () => { await send({ type: 'STOP' }); panel.host.remove(); panel = null; }));
+    updateCountdown();
   }
 
   // Aviso cuando la web oficial rechaza la petición (cortafuegos), haya o no asistente en marcha.
-  function renderBlockedPanel() {
+  function renderBlockedPanel(autoStopped) {
     const { root } = ensurePanel();
     root.querySelector('.head').className = 'head wait';
     root.querySelector('.title').textContent = 'Asistente Cita Previa';
     root.querySelector('.who').textContent = 'La web oficial ha rechazado la petición';
     root.querySelector('.msg').textContent =
       'Es el cortafuegos de la web, no un fallo de tus datos. Suele pasar tras muchos intentos seguidos o al recargar páginas. ' +
-      'Espera 30–60 minutos sin entrar y vuelve a empezar desde el icono de la extensión.';
+      'Espera 30–60 minutos sin entrar y vuelve a empezar desde el icono de la extensión.' +
+      (autoStopped ? '\n\nLa búsqueda automática se ha parado. Cuando vuelvas, prueba con más minutos entre vueltas.' : '');
     root.querySelector('.btns').innerHTML = '';
   }
 
@@ -461,8 +490,9 @@
           : page === 'VERIFY' ? { sms: !!$('#txtCodigoVerificacion') }
             : { pageText: errorText() };
       ctx = await send({ type: 'PAGE', page, detail });
-      if (page === 'BLOCKED') return renderBlockedPanel();
+      if (page === 'BLOCKED') return renderBlockedPanel(ctx && ctx.blocked);
       if (!ctx || !ctx.active || ctx.done) return;
+      autoMode = ctx.mode === 'auto';
       renderPanel(ctx, page);
       if (ctx.paused) return;
       await act(page, ctx);
